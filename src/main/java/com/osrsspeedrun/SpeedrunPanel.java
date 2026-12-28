@@ -92,7 +92,7 @@ class SpeedrunPanel extends PluginPanel
 			case RUNNING:
 				return "Run in progress";
 			case FINISHED:
-				return "Finished. Open the Lunar Chest to go again";
+				return "Finished. Enter a boss room to go again";
 			default:
 				return "Starts when you enter a boss room";
 		}

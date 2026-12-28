@@ -1,13 +1,16 @@
 package com.osrsspeedrun;
 
+import com.google.gson.annotations.SerializedName;
 import lombok.Value;
 
 /**
- * A defeated Moon and the time since the start of the run, in game ticks.
+ * A finished step and the time since the start of the run, in game ticks.
  */
 @Value
 class Split
 {
-	Moon moon;
+	// Named "moon" in the records saved before the chest became a step.
+	@SerializedName("moon")
+	Step step;
 	int ticks;
 }

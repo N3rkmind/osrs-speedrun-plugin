@@ -44,9 +44,9 @@ class MoonsRun
 		return Collections.unmodifiableList(splits);
 	}
 
-	boolean isDefeated(Moon moon)
+	boolean isDone(Step step)
 	{
-		return splits.stream().anyMatch(split -> split.getMoon() == moon);
+		return splits.stream().anyMatch(split -> split.getStep() == step);
 	}
 
 	/**
@@ -75,7 +75,7 @@ class MoonsRun
 			return Event.NONE;
 		}
 
-		if (!state.isInBossRoom() && !state.isInCombat())
+		if (state.getRoom() == null && !state.isInCombat())
 		{
 			armed = true;
 			return Event.NONE;
@@ -100,18 +100,11 @@ class MoonsRun
 		for (Moon moon : Moon.values())
 		{
 			boolean killed = state.getKills().getOrDefault(moon, 0) > killsAtStart.getOrDefault(moon, 0);
-			if (!isDefeated(moon) && (killed || state.getDefeated().contains(moon)))
+			if (!isDone(moon.getStep()) && (killed || state.getDefeated().contains(moon)))
 			{
-				splits.add(new Split(moon, ticks));
+				splits.add(new Split(moon.getStep(), ticks));
 				split = true;
 			}
-		}
-
-		if (splits.size() == Moon.values().length)
-		{
-			phase = Phase.FINISHED;
-			armed = false;
-			return Event.FINISHED;
 		}
 
 		if (!state.getDefeated().isEmpty())
@@ -120,7 +113,14 @@ class MoonsRun
 		}
 		else if (defeatedFlagSeen)
 		{
-			// The game cleared its progress, so the Lunar Chest was opened early.
+			// The game clears its progress when the Lunar Chest is opened.
+			if (splits.size() == Moon.values().length)
+			{
+				splits.add(new Split(Step.CHEST, ticks));
+				phase = Phase.FINISHED;
+				armed = false;
+				return Event.FINISHED;
+			}
 			reset();
 			return Event.CANCELLED;
 		}

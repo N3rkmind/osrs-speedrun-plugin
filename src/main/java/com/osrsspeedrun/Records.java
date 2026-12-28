@@ -13,9 +13,20 @@ class Records
 	private List<Split> personalBest = new ArrayList<>();
 	private Map<String, Integer> bestSegments = new HashMap<>();
 
+	/**
+	 * The best run, to compare splits with. If it was saved before the chest became a step, it has no time for it.
+	 */
 	List<Split> getPersonalBest()
 	{
 		return personalBest;
+	}
+
+	/**
+	 * @return whether there is a best time for a whole run, chest included
+	 */
+	boolean hasPersonalBest()
+	{
+		return personalBest.size() == Step.values().length;
 	}
 
 	/**
@@ -29,7 +40,7 @@ class Records
 		int segment = splits.get(position).getTicks() - start;
 
 		// Only the first segment has no travel from another room, so each position has its own record.
-		String key = position + ":" + splits.get(position).getMoon().name();
+		String key = position + ":" + splits.get(position).getStep().name();
 		Integer best = bestSegments.get(key);
 		if (best != null && best <= segment)
 		{
@@ -44,7 +55,7 @@ class Records
 	 */
 	boolean addRun(List<Split> splits)
 	{
-		if (!personalBest.isEmpty() && last(personalBest) <= last(splits))
+		if (hasPersonalBest() && last(personalBest) <= last(splits))
 		{
 			return false;
 		}
@@ -59,8 +70,8 @@ class Records
 	{
 		return personalBest != null
 			&& bestSegments != null
-			&& (personalBest.isEmpty() || personalBest.size() == Moon.values().length)
-			&& personalBest.stream().allMatch(split -> split != null && split.getMoon() != null);
+			&& personalBest.size() <= Step.values().length
+			&& personalBest.stream().allMatch(split -> split != null && split.getStep() != null);
 	}
 
 	private static int last(List<Split> splits)

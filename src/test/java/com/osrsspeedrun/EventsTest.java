@@ -1,6 +1,7 @@
 package com.osrsspeedrun;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -54,24 +55,44 @@ public class EventsTest
 		assertNull(ChatEvents.parse("Oh dear, you are dead!"));
 	}
 
-	private static MoonsState kills(int eclipse, int blue, int blood)
+	private static MoonsState state(Moon room, boolean inCombat, int blueKills)
 	{
 		Map<Moon, Integer> kills = new EnumMap<>(Moon.class);
-		kills.put(Moon.ECLIPSE, eclipse);
-		kills.put(Moon.BLUE, blue);
-		kills.put(Moon.BLOOD, blood);
-		return new MoonsState(false, false, EnumSet.noneOf(Moon.class), kills);
+		kills.put(Moon.ECLIPSE, 213);
+		kills.put(Moon.BLUE, blueKills);
+		kills.put(Moon.BLOOD, 210);
+		return new MoonsState(room, inCombat, EnumSet.noneOf(Moon.class), kills);
 	}
 
 	@Test
-	public void noticesMoonKillsButNotTheValuesLoadedAtLogin()
+	public void followsAMoonFightButIgnoresTheValuesLoadedAtLogin()
 	{
-		MoonKills moonKills = new MoonKills();
-		assertTrue(moonKills.update(kills(213, 213, 210)).isEmpty());
-		assertEquals(List.of(Moon.BLOOD), moonKills.update(kills(213, 213, 211)));
-		assertTrue(moonKills.update(kills(213, 213, 211)).isEmpty());
-		moonKills.reset();
-		assertTrue(moonKills.update(kills(214, 213, 211)).isEmpty());
+		MoonEvents events = new MoonEvents();
+		assertTrue(events.update(state(null, false, 213)).isEmpty());
+		assertEquals(List.of(new GameEvent(GameEvent.Category.START, "Blue Moon room entered")),
+			events.update(state(Moon.BLUE, false, 213)));
+		assertTrue(events.update(state(Moon.BLUE, false, 213)).isEmpty());
+		assertEquals(List.of(new GameEvent(GameEvent.Category.START, "Blue Moon fight started")),
+			events.update(state(null, true, 213)));
+		assertEquals(List.of(new GameEvent(GameEvent.Category.STEP, "Blue Moon defeated")),
+			events.update(state(null, true, 214)));
+		assertTrue(events.update(state(null, false, 214)).isEmpty());
+
+		events.reset();
+		assertTrue(events.update(state(Moon.BLUE, true, 215)).isEmpty());
+	}
+
+	@Test
+	public void startsABossFightOnce()
+	{
+		BossFights fights = new BossFights();
+		assertTrue(fights.hit("Hespori", 10));
+		assertFalse(fights.hit("Hespori", 14));
+		fights.died("Flower");
+		assertFalse(fights.hit("Hespori", 18));
+		fights.died("Hespori");
+		assertTrue(fights.hit("Hespori", 60));
+		assertTrue(fights.hit("Hespori", 500));
 	}
 
 	@Test

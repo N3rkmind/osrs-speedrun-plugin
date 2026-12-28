@@ -10,6 +10,8 @@ class GameEvent
 {
 	enum Category
 	{
+		/** Something begins, such as entering a boss room or the first hit on a boss. */
+		START,
 		/** A step inside an activity, such as one of the three Moons. It has no count of its own. */
 		STEP,
 		/** A finished activity that the game counts. */

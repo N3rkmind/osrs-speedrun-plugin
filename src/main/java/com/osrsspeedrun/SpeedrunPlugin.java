@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.annotation.Nullable;
 import javax.inject.Inject;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
@@ -19,12 +20,15 @@ import net.runelite.api.Client;
 import net.runelite.api.GameObject;
 import net.runelite.api.GameState;
 import net.runelite.api.MenuAction;
+import net.runelite.api.NPC;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.events.ActorDeath;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameObjectDespawned;
 import net.runelite.api.events.GameObjectSpawned;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.HitsplatApplied;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
@@ -87,11 +91,12 @@ public class SpeedrunPlugin extends Plugin
 
 	@Getter
 	private final EventDrops eventDrops = new EventDrops();
-	private final MoonKills moonKills = new MoonKills();
+	private final MoonEvents moonEvents = new MoonEvents();
+	private final BossFights bossFights = new BossFights();
 
 	private final MoonsRun run = new MoonsRun();
 	private final Set<GameObject> statues = new HashSet<>();
-	private final Set<Moon> goldSplits = EnumSet.noneOf(Moon.class);
+	private final Set<Step> goldSplits = EnumSet.noneOf(Step.class);
 	private Records records = new Records();
 
 	// The personal best as it was when the run started, so a new record is still compared with the old one.
@@ -132,7 +137,8 @@ public class SpeedrunPlugin extends Plugin
 		{
 			resetRun();
 			statues.clear();
-			moonKills.reset();
+			moonEvents.reset();
+			bossFights.reset();
 			eventDrops.clear();
 		});
 	}
@@ -155,7 +161,8 @@ public class SpeedrunPlugin extends Plugin
 		{
 			// Time passes without game ticks here, so the time would be wrong.
 			statues.clear();
-			moonKills.reset();
+			moonEvents.reset();
+			bossFights.reset();
 			resetRun();
 		}
 	}
@@ -163,7 +170,7 @@ public class SpeedrunPlugin extends Plugin
 	@Subscribe
 	public void onGameObjectSpawned(GameObjectSpawned event)
 	{
-		if (Moon.isStatue(event.getGameObject().getId()))
+		if (Moon.ofStatue(event.getGameObject().getId()) != null)
 		{
 			statues.add(event.getGameObject());
 		}
@@ -179,7 +186,7 @@ public class SpeedrunPlugin extends Plugin
 	public void onGameTick(GameTick tick)
 	{
 		MoonsState state = readState();
-		moonKills.update(state).forEach(moon -> showEvent(new GameEvent(GameEvent.Category.STEP, moon.getDisplayName() + " defeated")));
+		moonEvents.update(state).forEach(this::showEvent);
 		MoonsRun.Event event = run.update(state);
 
 		switch (event)
@@ -209,6 +216,33 @@ public class SpeedrunPlugin extends Plugin
 				client.getVarpValue(VarPlayerID.CA_PMOON_TIME));
 		}
 		updateView();
+	}
+
+	@Subscribe
+	public void onHitsplatApplied(HitsplatApplied event)
+	{
+		if (!event.getHitsplat().isMine() || !(event.getActor() instanceof NPC))
+		{
+			return;
+		}
+
+		// The game shows its boss health bar only for bosses, which avoids keeping a list of them.
+		NPC npc = (NPC) event.getActor();
+		if (npc.getName() != null
+			&& npc.getId() == client.getVarpValue(VarPlayerID.HPBAR_HUD_NPC)
+			&& bossFights.hit(npc.getName(), client.getTickCount()))
+		{
+			showEvent(new GameEvent(GameEvent.Category.START, npc.getName() + " fight started"));
+		}
+	}
+
+	@Subscribe
+	public void onActorDeath(ActorDeath event)
+	{
+		if (event.getActor() instanceof NPC)
+		{
+			bossFights.died(event.getActor().getName());
+		}
 	}
 
 	@Subscribe
@@ -248,6 +282,9 @@ public class SpeedrunPlugin extends Plugin
 
 		switch (event.getKey())
 		{
+			case "startColor":
+				preview(GameEvent.Category.START, "Eclipse Moon room entered");
+				break;
 			case "stepColor":
 				preview(GameEvent.Category.STEP, "Eclipse Moon defeated");
 				break;
@@ -283,6 +320,8 @@ public class SpeedrunPlugin extends Plugin
 	{
 		switch (category)
 		{
+			case START:
+				return config.startColor();
 			case STEP:
 				return config.stepColor();
 			case KILL_COUNT:
@@ -298,6 +337,8 @@ public class SpeedrunPlugin extends Plugin
 	{
 		switch (category)
 		{
+			case START:
+				return config.showStarts();
 			case STEP:
 				return config.showSteps();
 			case KILL_COUNT:
@@ -321,17 +362,22 @@ public class SpeedrunPlugin extends Plugin
 			}
 			kills.put(moon, client.getVarpValue(moon.getKillsVarp()));
 		}
-		return new MoonsState(isInBossRoom(), client.getVarbitValue(VarbitID.PMOON_BOSS_IN_COMBAT) != 0, defeated, kills);
+		return new MoonsState(findRoom(), client.getVarbitValue(VarbitID.PMOON_BOSS_IN_COMBAT) != 0, defeated, kills);
 	}
 
-	private boolean isInBossRoom()
+	@Nullable
+	private Moon findRoom()
 	{
 		if (statues.isEmpty())
 		{
-			return false;
+			return null;
 		}
 		WorldPoint player = client.getLocalPlayer().getWorldLocation();
-		return statues.stream().anyMatch(statue -> statue.getWorldLocation().distanceTo(player) <= BOSS_ROOM_RADIUS);
+		return statues.stream()
+			.filter(statue -> statue.getWorldLocation().distanceTo(player) <= BOSS_ROOM_RADIUS)
+			.findFirst()
+			.map(statue -> Moon.ofStatue(statue.getId()))
+			.orElse(null);
 	}
 
 	private void saveNewSegments()
@@ -341,7 +387,7 @@ public class SpeedrunPlugin extends Plugin
 		{
 			if (records.addSegment(splits, i))
 			{
-				goldSplits.add(splits.get(i).getMoon());
+				goldSplits.add(splits.get(i).getStep());
 			}
 		}
 		saveRecords();
@@ -411,18 +457,18 @@ public class SpeedrunPlugin extends Plugin
 		{
 			return Color.WHITE;
 		}
-		if (comparison.isEmpty())
+		int position = Math.min(run.getSplits().size(), Step.values().length - 1);
+		if (position >= comparison.size())
 		{
 			return SplitsPainter.AHEAD;
 		}
-		int position = Math.min(run.getSplits().size(), Moon.values().length - 1);
 		return run.getTicks() <= comparison.get(position).getTicks() ? SplitsPainter.AHEAD : SplitsPainter.BEHIND;
 	}
 
 	private String getPersonalBestText()
 	{
 		List<Split> best = records.getPersonalBest();
-		return best.isEmpty() ? "-" : TimeFormat.ticks(best.get(best.size() - 1).getTicks());
+		return !records.hasPersonalBest() ? "-" : TimeFormat.ticks(best.get(best.size() - 1).getTicks());
 	}
 
 	@Provides

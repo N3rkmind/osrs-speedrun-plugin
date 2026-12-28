@@ -14,7 +14,8 @@ public class RecordsTest
 {
 	private static List<Split> splits(int blood, int blue, int eclipse)
 	{
-		return List.of(new Split(Moon.BLOOD, blood), new Split(Moon.BLUE, blue), new Split(Moon.ECLIPSE, eclipse));
+		return List.of(new Split(Step.BLOOD, blood), new Split(Step.BLUE, blue), new Split(Step.ECLIPSE, eclipse),
+			new Split(Step.CHEST, eclipse + 10));
 	}
 
 	@Test
@@ -51,20 +52,38 @@ public class RecordsTest
 	}
 
 	@Test
+	public void keepsARecordSavedBeforeTheChestWasAStepOnlyForComparison()
+	{
+		String saved = "{\"personalBest\":[{\"moon\":\"ECLIPSE\",\"ticks\":176},{\"moon\":\"BLUE\",\"ticks\":387},"
+			+ "{\"moon\":\"BLOOD\",\"ticks\":616}],\"bestSegments\":{\"0:ECLIPSE\":146}}";
+		Records records = new Gson().fromJson(saved, Records.class);
+		assertTrue(records.isValid());
+		assertFalse(records.hasPersonalBest());
+
+		List<SplitRow> rows = SplitRows.build(new MoonsRun(), records.getPersonalBest(), EnumSet.noneOf(Step.class));
+		assertEquals("6:09.6", rows.get(2).getTime());
+		assertEquals("-", rows.get(3).getTime());
+
+		assertTrue(records.addRun(splits(300, 600, 900)));
+		assertTrue(records.hasPersonalBest());
+	}
+
+	@Test
 	public void comparesRowsByPosition()
 	{
 		MoonsRun run = new MoonsRun();
-		run.update(new MoonsState(false, false, EnumSet.noneOf(Moon.class), Map.of()));
-		run.update(new MoonsState(true, false, EnumSet.noneOf(Moon.class), Map.of()));
-		run.update(new MoonsState(true, false, EnumSet.of(Moon.ECLIPSE), Map.of()));
+		run.update(new MoonsState(null, false, EnumSet.noneOf(Moon.class), Map.of()));
+		run.update(new MoonsState(Moon.ECLIPSE, false, EnumSet.noneOf(Moon.class), Map.of()));
+		run.update(new MoonsState(Moon.ECLIPSE, false, EnumSet.of(Moon.ECLIPSE), Map.of()));
 
-		List<SplitRow> rows = SplitRows.build(run, splits(6, 200, 300), EnumSet.noneOf(Moon.class));
+		List<SplitRow> rows = SplitRows.build(run, splits(6, 200, 300), EnumSet.noneOf(Step.class));
 		assertEquals("Eclipse Moon", rows.get(0).getName());
 		assertEquals("-3.0", rows.get(0).getDelta());
 		assertEquals("Blood Moon", rows.get(1).getName());
 		assertTrue(rows.get(1).isCurrent());
 		assertEquals("2:00.0", rows.get(1).getTime());
 		assertEquals("Blue Moon", rows.get(2).getName());
+		assertEquals("Lunar Chest", rows.get(3).getName());
 	}
 
 	@Test

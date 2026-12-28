@@ -2,6 +2,7 @@ package com.osrsspeedrun;
 
 import java.util.Map;
 import java.util.Set;
+import javax.annotation.Nullable;
 import lombok.Value;
 
 /**
@@ -10,7 +11,9 @@ import lombok.Value;
 @Value
 class MoonsState
 {
-	boolean inBossRoom;
+	/** The Moon whose boss room the player is in, or null. The arena itself is elsewhere. */
+	@Nullable
+	Moon room;
 	boolean inCombat;
 	Set<Moon> defeated;
 	Map<Moon, Integer> kills;

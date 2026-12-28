@@ -39,10 +39,34 @@ public interface SpeedrunConfig extends Config
 	String EVENTS = "events";
 
 	@ConfigItem(
+		keyName = "showStarts",
+		name = "Starts",
+		description = "Something begins, such as entering a Moon's room or your first hit on a boss.",
+		position = 11,
+		section = EVENTS
+	)
+	default boolean showStarts()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "startColor",
+		name = "Starts color",
+		description = "The color of these messages. Changing it shows an example.",
+		position = 12,
+		section = EVENTS
+	)
+	default Color startColor()
+	{
+		return new Color(0xFF9F45);
+	}
+
+	@ConfigItem(
 		keyName = "showSteps",
 		name = "Steps",
 		description = "A step inside an activity, such as one Moon defeated.",
-		position = 11,
+		position = 13,
 		section = EVENTS
 	)
 	default boolean showSteps()
@@ -54,7 +78,7 @@ public interface SpeedrunConfig extends Config
 		keyName = "stepColor",
 		name = "Steps color",
 		description = "The color of these messages. Changing it shows an example.",
-		position = 12,
+		position = 14,
 		section = EVENTS
 	)
 	default Color stepColor()
@@ -66,7 +90,7 @@ public interface SpeedrunConfig extends Config
 		keyName = "showKillCounts",
 		name = "Kill counts",
 		description = "A boss or activity whose count just went up. The Moons of Peril count when you open the Lunar Chest.",
-		position = 13,
+		position = 15,
 		section = EVENTS
 	)
 	default boolean showKillCounts()
@@ -78,7 +102,7 @@ public interface SpeedrunConfig extends Config
 		keyName = "killCountColor",
 		name = "Kill counts color",
 		description = "The color of these messages. Changing it shows an example.",
-		position = 14,
+		position = 16,
 		section = EVENTS
 	)
 	default Color killCountColor()
@@ -90,7 +114,7 @@ public interface SpeedrunConfig extends Config
 		keyName = "showLaps",
 		name = "Agility laps",
 		description = "A finished agility lap.",
-		position = 15,
+		position = 17,
 		section = EVENTS
 	)
 	default boolean showLaps()
@@ -102,7 +126,7 @@ public interface SpeedrunConfig extends Config
 		keyName = "lapColor",
 		name = "Agility laps color",
 		description = "The color of these messages. Changing it shows an example.",
-		position = 16,
+		position = 18,
 		section = EVENTS
 	)
 	default Color lapColor()
@@ -114,7 +138,7 @@ public interface SpeedrunConfig extends Config
 		keyName = "showCollectionLog",
 		name = "Collection log",
 		description = "A new collection log item.",
-		position = 17,
+		position = 19,
 		section = EVENTS
 	)
 	default boolean showCollectionLog()
@@ -126,7 +150,7 @@ public interface SpeedrunConfig extends Config
 		keyName = "collectionLogColor",
 		name = "Collection log color",
 		description = "The color of these messages. Changing it shows an example.",
-		position = 18,
+		position = 20,
 		section = EVENTS
 	)
 	default Color collectionLogColor()
