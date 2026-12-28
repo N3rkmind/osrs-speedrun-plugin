@@ -28,7 +28,7 @@ class SpeedrunPanel extends PluginPanel
 	private final TimerView timerView = new TimerView();
 	private final Timer refresh = new Timer(REFRESH_MILLIS, e -> refresh());
 
-	SpeedrunPanel(Supplier<SplitsView> view, Runnable onReset)
+	SpeedrunPanel(Supplier<SplitsView> view, Runnable onReset, Runnable onSettings)
 	{
 		this.view = view;
 		setLayout(new BorderLayout(0, 8));
@@ -44,10 +44,17 @@ class SpeedrunPanel extends PluginPanel
 		reset.setFocusable(false);
 		reset.addActionListener(e -> onReset.run());
 
+		JButton settings = new JButton("Settings");
+		settings.setFont(FontManager.getRunescapeBoldFont());
+		settings.setPreferredSize(new Dimension(0, 40));
+		settings.setFocusable(false);
+		settings.addActionListener(e -> onSettings.run());
+
 		JPanel footer = new JPanel(new BorderLayout(0, 8));
 		footer.setOpaque(false);
 		footer.add(status, BorderLayout.NORTH);
-		footer.add(reset, BorderLayout.SOUTH);
+		footer.add(reset, BorderLayout.CENTER);
+		footer.add(settings, BorderLayout.SOUTH);
 		add(footer, BorderLayout.SOUTH);
 		refresh();
 	}

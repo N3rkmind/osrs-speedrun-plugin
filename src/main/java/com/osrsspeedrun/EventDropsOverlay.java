@@ -15,12 +15,14 @@ class EventDropsOverlay extends Overlay
 	// The share of its time during which a message fades out.
 	private static final float FADE = 0.3f;
 
+	private final SpeedrunPlugin plugin;
 	private final EventDrops drops;
 
 	@Inject
 	EventDropsOverlay(SpeedrunPlugin plugin)
 	{
 		super(plugin);
+		this.plugin = plugin;
 		this.drops = plugin.getEventDrops();
 		setPosition(OverlayPosition.TOP_CENTER);
 	}
@@ -38,10 +40,10 @@ class EventDropsOverlay extends Overlay
 		return SIZE;
 	}
 
-	private static void draw(Graphics2D graphics, GameEvent event, float progress)
+	private void draw(Graphics2D graphics, GameEvent event, float progress)
 	{
 		String text = event.getText();
-		Color color = event.getCategory().getColor();
+		Color color = plugin.getColor(event.getCategory());
 		int alpha = Math.round(255 * Math.min(1, (1 - progress) / FADE));
 		int x = (SIZE.width - graphics.getFontMetrics().stringWidth(text)) / 2;
 		int top = graphics.getFontMetrics().getAscent();

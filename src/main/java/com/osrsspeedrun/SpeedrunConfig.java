@@ -1,5 +1,6 @@
 package com.osrsspeedrun;
 
+import java.awt.Color;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
@@ -50,10 +51,22 @@ public interface SpeedrunConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "stepColor",
+		name = "Steps color",
+		description = "The color of these messages. Changing it shows an example.",
+		position = 12,
+		section = EVENTS
+	)
+	default Color stepColor()
+	{
+		return new Color(0x7FD4FF);
+	}
+
+	@ConfigItem(
 		keyName = "showKillCounts",
 		name = "Kill counts",
 		description = "A boss or activity whose count just went up. The Moons of Peril count when you open the Lunar Chest.",
-		position = 12,
+		position = 13,
 		section = EVENTS
 	)
 	default boolean showKillCounts()
@@ -62,10 +75,22 @@ public interface SpeedrunConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "killCountColor",
+		name = "Kill counts color",
+		description = "The color of these messages. Changing it shows an example.",
+		position = 14,
+		section = EVENTS
+	)
+	default Color killCountColor()
+	{
+		return new Color(0xFFD23F);
+	}
+
+	@ConfigItem(
 		keyName = "showLaps",
 		name = "Agility laps",
 		description = "A finished agility lap.",
-		position = 13,
+		position = 15,
 		section = EVENTS
 	)
 	default boolean showLaps()
@@ -74,14 +99,38 @@ public interface SpeedrunConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "lapColor",
+		name = "Agility laps color",
+		description = "The color of these messages. Changing it shows an example.",
+		position = 16,
+		section = EVENTS
+	)
+	default Color lapColor()
+	{
+		return new Color(0x3DDC6B);
+	}
+
+	@ConfigItem(
 		keyName = "showCollectionLog",
 		name = "Collection log",
 		description = "A new collection log item.",
-		position = 14,
+		position = 17,
 		section = EVENTS
 	)
 	default boolean showCollectionLog()
 	{
 		return true;
+	}
+
+	@ConfigItem(
+		keyName = "collectionLogColor",
+		name = "Collection log color",
+		description = "The color of these messages. Changing it shows an example.",
+		position = 18,
+		section = EVENTS
+	)
+	default Color collectionLogColor()
+	{
+		return new Color(0xE29BFF);
 	}
 }

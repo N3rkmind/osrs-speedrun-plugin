@@ -29,13 +29,17 @@ import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
+import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.events.OverlayMenuClicked;
 import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.ui.overlay.OverlayMenuEntry;
 import net.runelite.client.util.ImageUtil;
 
 @Slf4j
@@ -65,6 +69,9 @@ public class SpeedrunPlugin extends Plugin
 
 	@Inject
 	private ConfigManager configManager;
+
+	@Inject
+	private EventBus eventBus;
 
 	@Inject
 	private Gson gson;
@@ -102,7 +109,7 @@ public class SpeedrunPlugin extends Plugin
 		overlayManager.add(overlay);
 		overlayManager.add(eventDropsOverlay);
 
-		SpeedrunPanel panel = new SpeedrunPanel(this::getView, () -> clientThread.invoke(this::resetRun));
+		SpeedrunPanel panel = new SpeedrunPanel(this::getView, () -> clientThread.invoke(this::resetRun), this::openSettings);
 		navButton = NavigationButton.builder()
 			.tooltip("Speedrun Splits")
 			.icon(ImageUtil.loadImageResource(getClass(), "panel_icon.png"))
@@ -225,6 +232,65 @@ public class SpeedrunPlugin extends Plugin
 		if (isShown(event.getCategory()))
 		{
 			eventDrops.add(event, System.nanoTime());
+		}
+	}
+
+	/**
+	 * Shows an example when a color is changed, so that it can be judged without waiting for a real event.
+	 */
+	@Subscribe
+	public void onConfigChanged(ConfigChanged event)
+	{
+		if (!event.getGroup().equals(SpeedrunConfig.GROUP))
+		{
+			return;
+		}
+
+		switch (event.getKey())
+		{
+			case "stepColor":
+				preview(GameEvent.Category.STEP, "Eclipse Moon defeated");
+				break;
+			case "killCountColor":
+				preview(GameEvent.Category.KILL_COUNT, "+1 Moons of Peril KC");
+				break;
+			case "lapColor":
+				preview(GameEvent.Category.LAP, "+1 Agility Course lap");
+				break;
+			case "collectionLogColor":
+				preview(GameEvent.Category.COLLECTION_LOG, "Collection log: Example item");
+				break;
+		}
+	}
+
+	private void preview(GameEvent.Category category, String text)
+	{
+		clientThread.invoke(() ->
+		{
+			// Only the latest color matters while the color picker is being dragged.
+			eventDrops.clear();
+			eventDrops.add(new GameEvent(category, text), System.nanoTime());
+		});
+	}
+
+	private void openSettings()
+	{
+		// The client opens a plugin's settings when the "Configure" entry of its overlay is clicked.
+		eventBus.post(new OverlayMenuClicked(new OverlayMenuEntry(MenuAction.RUNELITE_OVERLAY_CONFIG, null, null), overlay));
+	}
+
+	Color getColor(GameEvent.Category category)
+	{
+		switch (category)
+		{
+			case STEP:
+				return config.stepColor();
+			case KILL_COUNT:
+				return config.killCountColor();
+			case LAP:
+				return config.lapColor();
+			default:
+				return config.collectionLogColor();
 		}
 	}
 

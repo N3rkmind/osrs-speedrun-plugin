@@ -18,7 +18,7 @@ To cancel a run by hand, click **Reset run** in the side panel.
 
 ## Event messages
 
-Short messages rise on the screen, like XP drops. Each kind has its own color and can be turned off:
+Short messages rise on the screen, like XP drops. Click **Settings** in the side panel to choose the color of each kind or turn it off:
 
 - **Steps** (blue): part of an activity, such as one Moon defeated.
 - **Kill counts** (gold): a boss or activity whose count went up. The Moons of Peril count when you open the Lunar Chest.
