@@ -49,8 +49,8 @@ class SplitsPainter
 			case PERSONAL_BEST:
 				return sections.contains(Section.TIMER) ? 0 : ROW_HEIGHT;
 			case GRAPH:
-				return (view.getGraphType() == GraphType.CURVE ? 0 : GraphPainter.HEIGHT)
-					+ (view.getGraphType() == GraphType.GAP ? 0 : CurvePainter.HEIGHT);
+				return (view.getLook().getGraphs() == GraphType.CURVE ? 0 : GraphPainter.HEIGHT)
+					+ (view.getLook().getGraphs() == GraphType.GAP ? 0 : CurvePainter.HEIGHT);
 			default:
 				return ROW_HEIGHT;
 		}
@@ -125,12 +125,12 @@ class SplitsPainter
 				break;
 			case GRAPH:
 				Graphics2D graph = (Graphics2D) graphics.create();
-				if (view.getGraphType() != GraphType.CURVE)
+				if (view.getLook().getGraphs() != GraphType.CURVE)
 				{
 					GraphPainter.paint((Graphics2D) graph.create(), view, width);
 					graph.translate(0, GraphPainter.HEIGHT);
 				}
-				if (view.getGraphType() != GraphType.GAP)
+				if (view.getLook().getGraphs() != GraphType.GAP)
 				{
 					CurvePainter.paint(graph, view, width);
 				}

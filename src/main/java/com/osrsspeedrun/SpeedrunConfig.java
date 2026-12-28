@@ -55,16 +55,6 @@ public interface SpeedrunConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "graphs",
-		name = "Graphs",
-		description = "Ahead or behind: your gap to the run you compare with. Ghost curve: how long each split took, over the curve of that run."
-	)
-	default GraphType graphs()
-	{
-		return GraphType.BOTH;
-	}
-
-	@ConfigItem(
 		keyName = "announceFinish",
 		name = "Final time in chat",
 		description = "Show your final time in the chatbox when a run ends. Only you can see it."
@@ -97,9 +87,10 @@ public interface SpeedrunConfig extends Config
 	}
 
 	@ConfigSection(
-		name = "Timer in the game",
-		description = "What the timer over the game shows. The side panel always shows everything.",
-		position = 5
+		name = "What the timer shows",
+		description = "Fine tuning of the look chosen in the side panel. The side panel always shows the title and the splits too.",
+		position = 5,
+		closedByDefault = true
 	)
 	String OVERLAY = "overlay";
 
@@ -107,8 +98,7 @@ public interface SpeedrunConfig extends Config
 		keyName = "showOverlay",
 		name = "Show timer in the game",
 		description = "Show the timer over the game, during a run, for a while after it and near the Moons boss rooms.",
-		position = 5,
-		section = OVERLAY
+		position = -1
 	)
 	default boolean showOverlay()
 	{
@@ -172,13 +162,13 @@ public interface SpeedrunConfig extends Config
 	)
 	default boolean showCurrentSplit()
 	{
-		return true;
+		return false;
 	}
 
 	@ConfigItem(
 		keyName = "showGraph",
 		name = "Graph",
-		description = "Your run against the one you compare with. Choose which graphs above.",
+		description = "Your run against the one you compare with. Choose which graphs below.",
 		position = 11,
 		section = OVERLAY
 	)
@@ -188,22 +178,34 @@ public interface SpeedrunConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "graphs",
+		name = "Graphs",
+		description = "Ahead or behind: your gap to the run you compare with. Ghost curve: how long each split took, over the curve of that run.",
+		position = 12,
+		section = OVERLAY
+	)
+	default GraphType graphs()
+	{
+		return GraphType.GAP;
+	}
+
+	@ConfigItem(
 		keyName = "showPreviousSegment",
 		name = "Previous segment",
 		description = "The time gained or lost in the last finished split.",
-		position = 12,
+		position = 13,
 		section = OVERLAY
 	)
 	default boolean showPreviousSegment()
 	{
-		return false;
+		return true;
 	}
 
 	@ConfigItem(
 		keyName = "showBestPossibleTime",
 		name = "Best possible time",
 		description = "The time you get if every split left is your fastest.",
-		position = 13,
+		position = 14,
 		section = OVERLAY
 	)
 	default boolean showBestPossibleTime()
@@ -215,18 +217,19 @@ public interface SpeedrunConfig extends Config
 		keyName = "showSumOfBest",
 		name = "Sum of best",
 		description = "The time of a run made of your fastest splits.",
-		position = 14,
+		position = 15,
 		section = OVERLAY
 	)
 	default boolean showSumOfBest()
 	{
-		return true;
+		return false;
 	}
 
 	@ConfigSection(
 		name = "Event messages",
 		description = "Short messages that rise on the screen, like XP drops",
-		position = 20
+		position = 20,
+		closedByDefault = true
 	)
 	String EVENTS = "events";
 

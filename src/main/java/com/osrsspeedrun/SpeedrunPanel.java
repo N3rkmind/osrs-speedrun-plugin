@@ -43,6 +43,9 @@ class SpeedrunPanel extends PluginPanel
 
 		void openSettings();
 
+		/** Changes the look to this preset, or to the player's own one if it is null. */
+		void choose(@Nullable Look.Preset preset);
+
 		void select(Route route);
 
 		void delete(Route route);
@@ -63,6 +66,7 @@ class SpeedrunPanel extends PluginPanel
 	private final TimerView timerView = new TimerView();
 	private final JPanel timer = new JPanel(new BorderLayout(0, 8));
 	private final RecordingPanel recordingPanel;
+	private final LookChooser looks;
 	private final Timer refresh = new Timer(REFRESH_MILLIS, e -> refresh());
 
 	private List<Route> shownRoutes = List.of();
@@ -77,7 +81,13 @@ class SpeedrunPanel extends PluginPanel
 		JLabel title = new JLabel("Speedrun Splits");
 		title.setFont(FontManager.getRunescapeBoldFont());
 		title.setForeground(Color.WHITE);
-		add(title, BorderLayout.NORTH);
+
+		looks = new LookChooser(controller::choose);
+		JPanel header = new JPanel(new BorderLayout(0, 8));
+		header.setOpaque(false);
+		header.add(title, BorderLayout.NORTH);
+		header.add(looks, BorderLayout.SOUTH);
+		add(header, BorderLayout.NORTH);
 
 		timer.setOpaque(false);
 		timer.add(buildChooser(), BorderLayout.NORTH);
@@ -177,6 +187,7 @@ class SpeedrunPanel extends PluginPanel
 		SplitsView current = controller.getView();
 		showRecording(current.getRecording());
 		showRoutes(current);
+		looks.show(current.getLook(), current.getCustomLook());
 		timerView.show(current);
 		status.setText(describe(current));
 		reset.setEnabled(current.getPhase() != Run.Phase.WAITING);
@@ -242,8 +253,6 @@ class SpeedrunPanel extends PluginPanel
 
 	private static class TimerView extends JComponent
 	{
-		private static final Set<Section> SECTIONS = EnumSet.allOf(Section.class);
-
 		private SplitsView shown = SplitsView.EMPTY;
 
 		// The step whose last runs are shown, or null.
@@ -283,7 +292,7 @@ class SpeedrunPanel extends PluginPanel
 				selected = null;
 				revalidate();
 			}
-			else if (shown.getRows().size() != view.getRows().size())
+			else if (shown.getRows().size() != view.getRows().size() || !shown.getLook().equals(view.getLook()))
 			{
 				revalidate();
 			}
@@ -291,19 +300,27 @@ class SpeedrunPanel extends PluginPanel
 			repaint();
 		}
 
+		private Set<Section> getSections()
+		{
+			// Here the splits are also buttons, so they are always shown.
+			Set<Section> sections = EnumSet.of(Section.TITLE, Section.SPLITS);
+			sections.addAll(shown.getLook().getSections());
+			return sections;
+		}
+
 		@Override
 		public Dimension getPreferredSize()
 		{
 			int history = selected == null ? HistoryPainter.HINT_HEIGHT : HistoryPainter.HEIGHT;
-			return new Dimension(0, SplitsPainter.height(shown, SECTIONS) + history);
+			return new Dimension(0, SplitsPainter.height(shown, getSections()) + history);
 		}
 
 		@Override
 		protected void paintComponent(Graphics graphics)
 		{
 			Graphics2D copy = (Graphics2D) graphics.create();
-			SplitsPainter.paint(copy, shown, getWidth(), SECTIONS);
-			copy.translate(0, SplitsPainter.height(shown, SECTIONS));
+			SplitsPainter.paint(copy, shown, getWidth(), getSections());
+			copy.translate(0, SplitsPainter.height(shown, getSections()));
 			if (selected == null)
 			{
 				HistoryPainter.paintHint(copy, getWidth());

@@ -63,6 +63,7 @@ public class SpeedrunPlugin extends Plugin
 	private static final String MOONS_RECORDS_KEY = "moonsOfPerilRecords";
 	private static final String CUSTOM_RECORDS_KEY = "customRecords_";
 	private static final String CUSTOM_ROUTES_KEY = "customRoutes";
+	private static final String CUSTOM_LOOK_KEY = "customLook";
 	private static final String SELECTED_ROUTE_KEY = "selectedRoute";
 
 	// A recording left on by mistake stops growing here.
@@ -118,6 +119,9 @@ public class SpeedrunPlugin extends Plugin
 
 	private final Set<GameObject> statues = new HashSet<>();
 	private volatile Finish finish;
+
+	// The player's own look, kept while a preset is used, or null.
+	private Look customLook;
 	private final Set<String> goldSplits = new HashSet<>();
 	private Records records = new Records();
 
@@ -345,7 +349,6 @@ public class SpeedrunPlugin extends Plugin
 		{
 			case "timeFormat":
 			case "splitTimes":
-			case "graphs":
 				clientThread.invoke(this::updateView);
 				break;
 			case "showEvents":
@@ -392,6 +395,9 @@ public class SpeedrunPlugin extends Plugin
 				break;
 			case "collectionLogColor":
 				preview(GameEvent.Category.COLLECTION_LOG, "Collection log: Example item");
+				break;
+			default:
+				clientThread.invoke(this::updateView);
 				break;
 		}
 	}
@@ -525,6 +531,7 @@ public class SpeedrunPlugin extends Plugin
 
 	private void loadRoutes()
 	{
+		loadCustomLook();
 		customRoutes.clear();
 		String json = configManager.getConfiguration(SpeedrunConfig.GROUP, CUSTOM_ROUTES_KEY);
 		if (json != null)
@@ -621,6 +628,78 @@ public class SpeedrunPlugin extends Plugin
 		configManager.setRSProfileConfiguration(SpeedrunConfig.GROUP, recordsKey(route), gson.toJson(records));
 	}
 
+	private Look getLook()
+	{
+		Set<Section> sections = EnumSet.noneOf(Section.class);
+		addIf(sections, Section.TITLE, config.showTitle());
+		addIf(sections, Section.SPLITS, config.showSplits());
+		addIf(sections, Section.TIMER, config.showTimer());
+		addIf(sections, Section.PERSONAL_BEST, config.showPersonalBest());
+		addIf(sections, Section.CURRENT_SPLIT, config.showCurrentSplit());
+		addIf(sections, Section.GRAPH, config.showGraph());
+		addIf(sections, Section.PREVIOUS_SEGMENT, config.showPreviousSegment());
+		addIf(sections, Section.BEST_POSSIBLE_TIME, config.showBestPossibleTime());
+		addIf(sections, Section.SUM_OF_BEST, config.showSumOfBest());
+		return new Look(sections, config.graphs());
+	}
+
+	private static void addIf(Set<Section> sections, Section section, boolean shown)
+	{
+		if (shown)
+		{
+			sections.add(section);
+		}
+	}
+
+	private void setLook(Look look)
+	{
+		Look current = getLook();
+		if (current.getPreset() == null)
+		{
+			customLook = current;
+			configManager.setConfiguration(SpeedrunConfig.GROUP, CUSTOM_LOOK_KEY, gson.toJson(current));
+		}
+
+		Set<Section> sections = look.getSections();
+		setShown("showTitle", sections.contains(Section.TITLE));
+		setShown("showSplits", sections.contains(Section.SPLITS));
+		setShown("showTimer", sections.contains(Section.TIMER));
+		setShown("showPersonalBest", sections.contains(Section.PERSONAL_BEST));
+		setShown("showCurrentSplit", sections.contains(Section.CURRENT_SPLIT));
+		setShown("showGraph", sections.contains(Section.GRAPH));
+		setShown("showPreviousSegment", sections.contains(Section.PREVIOUS_SEGMENT));
+		setShown("showBestPossibleTime", sections.contains(Section.BEST_POSSIBLE_TIME));
+		setShown("showSumOfBest", sections.contains(Section.SUM_OF_BEST));
+		configManager.setConfiguration(SpeedrunConfig.GROUP, "graphs", look.getGraphs());
+		updateView();
+	}
+
+	private void setShown(String key, boolean shown)
+	{
+		configManager.setConfiguration(SpeedrunConfig.GROUP, key, shown);
+	}
+
+	private void loadCustomLook()
+	{
+		customLook = null;
+		String json = configManager.getConfiguration(SpeedrunConfig.GROUP, CUSTOM_LOOK_KEY);
+		if (json != null)
+		{
+			try
+			{
+				Look saved = gson.fromJson(json, Look.class);
+				if (saved != null && saved.getSections() != null && saved.getGraphs() != null)
+				{
+					customLook = saved;
+				}
+			}
+			catch (JsonParseException e)
+			{
+				log.warn("Could not read the saved look", e);
+			}
+		}
+	}
+
 	private void updateView()
 	{
 		DeltaGraph graph = DeltaGraph.build(run, comparison, goldSplits);
@@ -629,7 +708,7 @@ public class SpeedrunPlugin extends Plugin
 		int splitStart = splits.isEmpty() ? 0 : splits.get(splits.size() - 1).getTicks();
 		List<Step> order = rows.stream().map(SplitRow::getStep).collect(Collectors.toList());
 		view = new SplitsView(route, getRoutes(), recording == null ? null : List.copyOf(recording), run.getPhase(), run.getTicks(), System.nanoTime(),
-			rows, List.copyOf(splits), List.copyOf(comparison), comparisonName, comparisonColor, config.graphs(), splitStart, SplitRows.currentSegment(run, comparison), getTimerColor(graph), getPersonalBestText(),
+			rows, List.copyOf(splits), List.copyOf(comparison), comparisonName, comparisonColor, getLook(), customLook, splitStart, SplitRows.currentSegment(run, comparison), getTimerColor(graph), getPersonalBestText(),
 			graph, SplitRows.previousSegment(run, comparison),
 			records.getBestPossibleTime(run.getSplits(), run.getTicks(), SplitRows.remaining(run, route, comparison)),
 			records.getSumOfBest(order), config.timeFormat(), records.getHistory(config.historySize()), records.getPersonalBest());
@@ -712,6 +791,19 @@ public class SpeedrunPlugin extends Plugin
 		public void openSettings()
 		{
 			SpeedrunPlugin.this.openSettings();
+		}
+
+		@Override
+		public void choose(@Nullable Look.Preset preset)
+		{
+			clientThread.invoke(() ->
+			{
+				Look look = preset == null ? customLook : preset.look;
+				if (look != null)
+				{
+					setLook(look);
+				}
+			});
 		}
 
 		@Override

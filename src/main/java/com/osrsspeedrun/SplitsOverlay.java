@@ -61,26 +61,14 @@ class SplitsOverlay extends Overlay
 		return height == 0 ? null : new Dimension(WIDTH, height);
 	}
 
-	private Set<Section> getSections(SplitsView view)
+	private static Set<Section> getSections(SplitsView view)
 	{
 		Set<Section> sections = EnumSet.noneOf(Section.class);
-		addIf(sections, Section.TITLE, config.showTitle());
-		addIf(sections, Section.SPLITS, config.showSplits());
-		addIf(sections, Section.TIMER, config.showTimer());
-		addIf(sections, Section.PERSONAL_BEST, config.showPersonalBest());
-		addIf(sections, Section.CURRENT_SPLIT, config.showCurrentSplit());
-		addIf(sections, Section.GRAPH, config.showGraph() && view.getGraph().isAvailable());
-		addIf(sections, Section.PREVIOUS_SEGMENT, config.showPreviousSegment());
-		addIf(sections, Section.BEST_POSSIBLE_TIME, config.showBestPossibleTime());
-		addIf(sections, Section.SUM_OF_BEST, config.showSumOfBest());
-		return sections;
-	}
-
-	private static void addIf(Set<Section> sections, Section section, boolean shown)
-	{
-		if (shown)
+		sections.addAll(view.getLook().getSections());
+		if (!view.getGraph().isAvailable())
 		{
-			sections.add(section);
+			sections.remove(Section.GRAPH);
 		}
+		return sections;
 	}
 }

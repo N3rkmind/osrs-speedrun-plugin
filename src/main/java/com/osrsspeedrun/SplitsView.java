@@ -12,7 +12,7 @@ import net.runelite.api.Constants;
 @Value
 class SplitsView
 {
-	static final SplitsView EMPTY = new SplitsView(Route.MOONS, List.of(Route.MOONS), null, Run.Phase.WAITING, 0, 0, List.of(), List.of(), List.of(), "", Color.WHITE, GraphType.BOTH, 0, null, Color.WHITE, "-",
+	static final SplitsView EMPTY = new SplitsView(Route.MOONS, List.of(Route.MOONS), null, Run.Phase.WAITING, 0, 0, List.of(), List.of(), List.of(), "", Color.WHITE, Look.Preset.CLASSIC.look, null, 0, null, Color.WHITE, "-",
 		DeltaGraph.EMPTY, null, null, null, TimeFormat.TIME, List.of(), List.of());
 
 	Route route;
@@ -30,7 +30,10 @@ class SplitsView
 	List<Split> comparison;
 	String comparisonName;
 	Color comparisonColor;
-	GraphType graphType;
+	Look look;
+	/** The player's own look, kept while a preset is used, or null if there is none. */
+	@Nullable
+	Look customLook;
 	/** When the current split began, in ticks since the start of the run. */
 	int splitStart;
 	/** How long the current split took in the comparison, in ticks. */

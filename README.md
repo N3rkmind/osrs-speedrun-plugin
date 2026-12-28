@@ -2,7 +2,17 @@
 
 A RuneLite plugin that times activities automatically and shows the splits live, in the style of LiveSplit.
 
-The timer is in the RuneLite sidebar: click the stopwatch icon. It is also shown over the game. In the plugin's settings you can turn that off, or choose what it shows: title, splits, time, personal best, current split, graph, previous segment, best possible time and sum of best.
+The timer is in the RuneLite sidebar: click the stopwatch icon. It is also shown over the game, which can be turned off in the settings.
+
+## Looks
+
+Click one of the small pictures at the top of the side panel:
+
+- **Simple:** the time, your personal best and the current split.
+- **Classic:** the splits, and a graph of how far ahead or behind you are. This is the look you start with.
+- **Ghost:** the splits, and each one against the ghost of the run you compare with.
+- **Full:** everything.
+- **Custom:** your own choice. Change any part under **What the timer shows** in the settings. It is kept while you try the other looks.
 
 ## Moons of Peril
 
