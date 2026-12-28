@@ -130,6 +130,15 @@ public class EventsTest
 		assertNull(interactions.update(true, 1, 0, null, 44));
 		assertEquals(stone, interactions.update(false, 1, 0, Skill.AGILITY, 48));
 
+		// The rope gives its XP before the swing, which goes straight on into the climb.
+		interactions.click("rope", GameEvent.interaction("Swing", "Rope"), 60);
+		assertNull(interactions.update(false, 0, 1, null, 62));
+		assertEquals("Swing Rope", interactions.update(false, 0, 1, Skill.AGILITY, 63).getName());
+		interactions.click("tree", tree, 63);
+		assertNull(interactions.update(true, 5, 8, null, 64));
+		assertNull(interactions.update(true, 1, 1, null, 65));
+		assertEquals(tree, interactions.update(false, 0, 1, Skill.AGILITY, 68));
+
 		// This time the jump fails, and works after another click.
 		interactions.click("stone", stone, 70);
 		assertNull(interactions.update(true, 0, 1, null, 71));

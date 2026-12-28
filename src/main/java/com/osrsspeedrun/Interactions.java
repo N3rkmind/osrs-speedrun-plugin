@@ -108,6 +108,14 @@ class Interactions
 		wasBusy = busy;
 		quietTicks = busy || moved > 0 ? 0 : quietTicks + 1;
 
+		if (gained == Skill.AGILITY && current == null && planned != null && tick > plannedTick)
+		{
+			// Some obstacles begin right out of the one before, so their beginning cannot be seen.
+			current = planned;
+			usedTarget = plannedTarget;
+			usedTick = tick;
+			cancel();
+		}
 		if (gained != null && current != null)
 		{
 			// Before looking at the next click, which often comes before the XP of this one.
