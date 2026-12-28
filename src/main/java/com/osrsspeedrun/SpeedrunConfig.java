@@ -20,6 +20,16 @@ public interface SpeedrunConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "showEvents",
+		name = "Event messages",
+		description = "Show a short rising message, like an XP drop, for kills, laps, completions and new collection log items."
+	)
+	default boolean showEvents()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "announceFinish",
 		name = "Final time in chat",
 		description = "Show your final time in the chatbox when a run ends. Only you can see it."

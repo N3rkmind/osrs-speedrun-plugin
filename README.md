@@ -16,6 +16,10 @@ Each split is compared with the same split of your personal best: green is ahead
 
 To cancel a run by hand, click **Reset run** in the side panel.
 
+## Event messages
+
+A short message rises on the screen, like an XP drop, when you defeat a Moon, when the game announces a new count (boss kills, agility laps, completions) and when you get a new collection log item. Collection log items need the game's own chat notification for new additions to be turned on.
+
 ## Development
 
 Run the test client with `./gradlew run`, and the unit tests with `./gradlew test`.

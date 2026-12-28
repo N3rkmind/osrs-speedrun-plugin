@@ -20,6 +20,7 @@ import net.runelite.api.GameObject;
 import net.runelite.api.GameState;
 import net.runelite.api.MenuAction;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameObjectDespawned;
 import net.runelite.api.events.GameObjectSpawned;
 import net.runelite.api.events.GameStateChanged;
@@ -74,6 +75,13 @@ public class SpeedrunPlugin extends Plugin
 	@Inject
 	private SplitsOverlay overlay;
 
+	@Inject
+	private EventDropsOverlay eventDropsOverlay;
+
+	@Getter
+	private final EventDrops eventDrops = new EventDrops();
+	private final MoonKills moonKills = new MoonKills();
+
 	private final MoonsRun run = new MoonsRun();
 	private final Set<GameObject> statues = new HashSet<>();
 	private final Set<Moon> goldSplits = EnumSet.noneOf(Moon.class);
@@ -92,6 +100,7 @@ public class SpeedrunPlugin extends Plugin
 	{
 		overlay.addMenuEntry(MenuAction.RUNELITE_OVERLAY, "Reset", "Speedrun Splits", entry -> resetRun());
 		overlayManager.add(overlay);
+		overlayManager.add(eventDropsOverlay);
 
 		SpeedrunPanel panel = new SpeedrunPanel(this::getView, () -> clientThread.invoke(this::resetRun));
 		navButton = NavigationButton.builder()
@@ -110,11 +119,14 @@ public class SpeedrunPlugin extends Plugin
 		clientToolbar.removeNavigation(navButton);
 		navButton = null;
 		overlayManager.remove(overlay);
+		overlayManager.remove(eventDropsOverlay);
 		overlay.removeMenuEntry(MenuAction.RUNELITE_OVERLAY, "Reset", "Speedrun Splits");
 		clientThread.invoke(() ->
 		{
 			resetRun();
 			statues.clear();
+			moonKills.reset();
+			eventDrops.clear();
 		});
 	}
 
@@ -136,6 +148,7 @@ public class SpeedrunPlugin extends Plugin
 		{
 			// Time passes without game ticks here, so the time would be wrong.
 			statues.clear();
+			moonKills.reset();
 			resetRun();
 		}
 	}
@@ -159,6 +172,7 @@ public class SpeedrunPlugin extends Plugin
 	public void onGameTick(GameTick tick)
 	{
 		MoonsState state = readState();
+		moonKills.update(state).forEach(moon -> showEvent(moon.getDisplayName() + " defeated"));
 		MoonsRun.Event event = run.update(state);
 
 		switch (event)
@@ -188,6 +202,30 @@ public class SpeedrunPlugin extends Plugin
 				client.getVarpValue(VarPlayerID.CA_PMOON_TIME));
 		}
 		updateView();
+	}
+
+	@Subscribe
+	public void onChatMessage(ChatMessage message)
+	{
+		if (message.getType() != ChatMessageType.GAMEMESSAGE && message.getType() != ChatMessageType.SPAM)
+		{
+			return;
+		}
+
+		String event = ChatEvents.parse(message.getMessage());
+		if (event != null)
+		{
+			showEvent(event);
+		}
+	}
+
+	private void showEvent(String text)
+	{
+		log.debug("Event: {}", text);
+		if (config.showEvents())
+		{
+			eventDrops.add(text, System.nanoTime());
+		}
 	}
 
 	private MoonsState readState()
