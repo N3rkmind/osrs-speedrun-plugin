@@ -68,6 +68,7 @@ class SplitsOverlay extends Overlay
 		addIf(sections, Section.SPLITS, config.showSplits());
 		addIf(sections, Section.TIMER, config.showTimer());
 		addIf(sections, Section.PERSONAL_BEST, config.showPersonalBest());
+		addIf(sections, Section.CURRENT_SPLIT, config.showCurrentSplit());
 		addIf(sections, Section.GRAPH, config.showGraph() && view.getGraph().isAvailable());
 		addIf(sections, Section.PREVIOUS_SEGMENT, config.showPreviousSegment());
 		addIf(sections, Section.BEST_POSSIBLE_TIME, config.showBestPossibleTime());

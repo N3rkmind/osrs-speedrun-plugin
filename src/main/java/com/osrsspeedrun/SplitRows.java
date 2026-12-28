@@ -15,16 +15,18 @@ class SplitRows
 	 * Lists the finished steps in the order of this run, then the others in the order of the comparison.
 	 * The Moons can be fought in any order, so times are compared by position: first Moon with first Moon, and so on.
 	 */
-	static List<SplitRow> build(Run run, Route route, List<Split> comparison, Set<String> goldSplits, TimeFormat format)
+	static List<SplitRow> build(Run run, Route route, List<Split> comparison, Set<String> goldSplits, TimeFormat format, SplitTimes times)
 	{
 		List<SplitRow> rows = new ArrayList<>();
-		for (Split split : run.getSplits())
+		List<Split> splits = run.getSplits();
+		for (int i = 0; i < splits.size(); i++)
 		{
+			Split split = splits.get(i);
 			String delta = "";
 			Color color = Color.WHITE;
-			if (rows.size() < comparison.size())
+			if (i < comparison.size())
 			{
-				int difference = split.getTicks() - comparison.get(rows.size()).getTicks();
+				int difference = times.of(splits, i) - times.of(comparison, i);
 				delta = format.delta(difference);
 				color = difference <= 0 ? SplitsPainter.AHEAD : SplitsPainter.BEHIND;
 				if (goldSplits.contains(split.getStep()))
@@ -32,13 +34,13 @@ class SplitRows
 					color = SplitsPainter.GOLD;
 				}
 			}
-			rows.add(new SplitRow(route.getStep(split.getStep()), delta, color, format.ticks(split.getTicks()), true, false));
+			rows.add(new SplitRow(route.getStep(split.getStep()), delta, color, format.ticks(times.of(splits, i)), true, false));
 		}
 
 		boolean current = run.getPhase() == Run.Phase.RUNNING;
 		for (Step step : remaining(run, route, comparison))
 		{
-			String time = rows.size() < comparison.size() ? format.ticks(comparison.get(rows.size()).getTicks()) : "-";
+			String time = rows.size() < comparison.size() ? format.ticks(times.of(comparison, rows.size())) : "-";
 			rows.add(new SplitRow(step, "", Color.WHITE, time, false, current));
 			current = false;
 		}
@@ -69,6 +71,16 @@ class SplitRows
 			return null;
 		}
 		return segment(run.getSplits(), last) - segment(comparison, last);
+	}
+
+	/**
+	 * How long the current split took in the comparison, or null if it has none.
+	 */
+	@Nullable
+	static Integer currentSegment(Run run, List<Split> comparison)
+	{
+		int position = run.getSplits().size();
+		return run.getPhase() == Run.Phase.RUNNING && position < comparison.size() ? segment(comparison, position) : null;
 	}
 
 	static int segment(List<Split> splits, int position)

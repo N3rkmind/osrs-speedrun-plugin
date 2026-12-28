@@ -342,6 +342,7 @@ public class SpeedrunPlugin extends Plugin
 		switch (event.getKey())
 		{
 			case "timeFormat":
+			case "splitTimes":
 				clientThread.invoke(this::updateView);
 				break;
 			case "showEvents":
@@ -612,10 +613,12 @@ public class SpeedrunPlugin extends Plugin
 	private void updateView()
 	{
 		DeltaGraph graph = DeltaGraph.build(run, comparison, goldSplits);
-		List<SplitRow> rows = SplitRows.build(run, route, comparison, goldSplits, config.timeFormat());
+		List<SplitRow> rows = SplitRows.build(run, route, comparison, goldSplits, config.timeFormat(), config.splitTimes());
+		List<Split> splits = run.getSplits();
+		int splitStart = splits.isEmpty() ? 0 : splits.get(splits.size() - 1).getTicks();
 		List<Step> order = rows.stream().map(SplitRow::getStep).collect(Collectors.toList());
 		view = new SplitsView(route, getRoutes(), recording == null ? null : List.copyOf(recording), run.getPhase(), run.getTicks(), System.nanoTime(),
-			rows, getTimerColor(graph), getPersonalBestText(),
+			rows, splitStart, SplitRows.currentSegment(run, comparison), getTimerColor(graph), getPersonalBestText(),
 			graph, SplitRows.previousSegment(run, comparison),
 			records.getBestPossibleTime(run.getSplits(), run.getTicks(), SplitRows.remaining(run, route, comparison)),
 			records.getSumOfBest(order), config.timeFormat(), records.getHistory(config.historySize()), records.getPersonalBest());

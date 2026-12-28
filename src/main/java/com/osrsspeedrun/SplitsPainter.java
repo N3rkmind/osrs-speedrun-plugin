@@ -118,6 +118,9 @@ class SplitsPainter
 			case PERSONAL_BEST:
 				drawDetail(graphics, "Personal best", view.getPersonalBest(), Color.WHITE, width);
 				break;
+			case CURRENT_SPLIT:
+				drawCurrentSplit(graphics, view, width);
+				break;
 			case GRAPH:
 				GraphPainter.paint((Graphics2D) graphics.create(), view.getGraph(), width);
 				break;
@@ -133,6 +136,26 @@ class SplitsPainter
 				drawTime(graphics, "Sum of best", view.getSumOfBest(), format, width);
 				break;
 		}
+	}
+
+	private static void drawCurrentSplit(Graphics2D graphics, SplitsView view, int width)
+	{
+		SplitRow current = view.getRows().stream().filter(SplitRow::isCurrent).findFirst().orElse(null);
+		if (current == null)
+		{
+			drawDetail(graphics, "Current split", "-", DIMMED, width);
+			return;
+		}
+
+		Integer comparison = view.getComparisonSegment();
+		String target = comparison == null ? "" : " / " + view.getFormat().ticks(comparison);
+		boolean late = comparison != null && view.getTicks() - view.getSplitStart() > comparison;
+		graphics.setFont(FontManager.getRunescapeFont());
+		int targetWidth = graphics.getFontMetrics().stringWidth(target);
+		String time = view.getFormat().elapsedSplit(view);
+		int nameWidth = width - 3 * PADDING - targetWidth - graphics.getFontMetrics().stringWidth(time);
+		drawDetail(graphics, fit(graphics, current.getStep().getName(), nameWidth), target, DIMMED, width);
+		drawRight(graphics, time, width - PADDING - targetWidth, 16, late ? BEHIND : Color.WHITE);
 	}
 
 	private static void drawTime(Graphics2D graphics, String name, @Nullable Integer ticks, TimeFormat format, int width)

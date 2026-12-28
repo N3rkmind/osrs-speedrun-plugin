@@ -12,7 +12,7 @@ import net.runelite.api.Constants;
 @Value
 class SplitsView
 {
-	static final SplitsView EMPTY = new SplitsView(Route.MOONS, List.of(Route.MOONS), null, Run.Phase.WAITING, 0, 0, List.of(), Color.WHITE, "-",
+	static final SplitsView EMPTY = new SplitsView(Route.MOONS, List.of(Route.MOONS), null, Run.Phase.WAITING, 0, 0, List.of(), 0, null, Color.WHITE, "-",
 		DeltaGraph.EMPTY, null, null, null, TimeFormat.TIME, List.of(), List.of());
 
 	Route route;
@@ -25,6 +25,11 @@ class SplitsView
 	int ticks;
 	long tickNanos;
 	List<SplitRow> rows;
+	/** When the current split began, in ticks since the start of the run. */
+	int splitStart;
+	/** How long the current split took in the comparison, in ticks. */
+	@Nullable
+	Integer comparisonSegment;
 	Color timerColor;
 	String personalBest;
 	DeltaGraph graph;

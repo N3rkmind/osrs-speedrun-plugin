@@ -33,6 +33,16 @@ public interface SpeedrunConfig extends Config
 		return TimeFormat.TIME;
 	}
 
+	@ConfigItem(
+		keyName = "splitTimes",
+		name = "Split times",
+		description = "Show the time since the start at each split, or how long each split took on its own. The gaps follow this choice."
+	)
+	default SplitTimes splitTimes()
+	{
+		return SplitTimes.TOTAL;
+	}
+
 	@Range(min = 2, max = Records.MAX_HISTORY)
 	@ConfigItem(
 		keyName = "historySize",
@@ -144,10 +154,22 @@ public interface SpeedrunConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "showCurrentSplit",
+		name = "Current split",
+		description = "How long the current split has taken on its own, next to its time in the run you compare with.",
+		position = 10,
+		section = OVERLAY
+	)
+	default boolean showCurrentSplit()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "showGraph",
 		name = "Graph",
 		description = "How far ahead or behind you are during the run.",
-		position = 10,
+		position = 11,
 		section = OVERLAY
 	)
 	default boolean showGraph()
@@ -159,7 +181,7 @@ public interface SpeedrunConfig extends Config
 		keyName = "showPreviousSegment",
 		name = "Previous segment",
 		description = "The time gained or lost in the last finished split.",
-		position = 11,
+		position = 12,
 		section = OVERLAY
 	)
 	default boolean showPreviousSegment()
@@ -171,7 +193,7 @@ public interface SpeedrunConfig extends Config
 		keyName = "showBestPossibleTime",
 		name = "Best possible time",
 		description = "The time you get if every split left is your fastest.",
-		position = 12,
+		position = 13,
 		section = OVERLAY
 	)
 	default boolean showBestPossibleTime()
@@ -183,7 +205,7 @@ public interface SpeedrunConfig extends Config
 		keyName = "showSumOfBest",
 		name = "Sum of best",
 		description = "The time of a run made of your fastest splits.",
-		position = 13,
+		position = 14,
 		section = OVERLAY
 	)
 	default boolean showSumOfBest()

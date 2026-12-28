@@ -62,7 +62,7 @@ public class RecordsTest
 		assertTrue(records.isValid(Route.MOONS));
 		assertFalse(records.hasPersonalBest(Route.MOONS));
 
-		List<SplitRow> rows = SplitRows.build(new MoonsRun(), Route.MOONS, records.getPersonalBest(), Set.of(), TimeFormat.TIME);
+		List<SplitRow> rows = SplitRows.build(new MoonsRun(), Route.MOONS, records.getPersonalBest(), Set.of(), TimeFormat.TIME, SplitTimes.TOTAL);
 		assertEquals("6:09.6", rows.get(2).getTime());
 		assertEquals("-", rows.get(3).getTime());
 
@@ -78,7 +78,7 @@ public class RecordsTest
 		run.update(new MoonsState(Moon.ECLIPSE, false, EnumSet.noneOf(Moon.class), Map.of()));
 		run.update(new MoonsState(Moon.ECLIPSE, false, EnumSet.of(Moon.ECLIPSE), Map.of()));
 
-		List<SplitRow> rows = SplitRows.build(run, Route.MOONS, splits(6, 200, 300), Set.of(), TimeFormat.TIME);
+		List<SplitRow> rows = SplitRows.build(run, Route.MOONS, splits(6, 200, 300), Set.of(), TimeFormat.TIME, SplitTimes.TOTAL);
 		assertEquals("Eclipse Moon", rows.get(0).getStep().getName());
 		assertEquals("-3.0", rows.get(0).getDelta());
 		assertEquals("Blood Moon", rows.get(1).getStep().getName());
@@ -116,6 +116,19 @@ public class RecordsTest
 		assertEquals(30, losingTime.getLatestDelta());
 
 		assertFalse(DeltaGraph.build(runAt(10, 80), List.of(), Set.of()).isAvailable());
+	}
+
+	@Test
+	public void showsEachSplitAlone()
+	{
+		MoonsRun run = runAt(150, 80);
+		List<Split> comparison = splits(100, 190, 300);
+		List<SplitRow> rows = SplitRows.build(run, Route.MOONS, comparison, Set.of(), TimeFormat.TICKS, SplitTimes.SEGMENT);
+		assertEquals("80", rows.get(0).getTime());
+		assertEquals("-20", rows.get(0).getDelta());
+		assertEquals("90", rows.get(1).getTime());
+		assertEquals("110", rows.get(2).getTime());
+		assertEquals(Integer.valueOf(90), SplitRows.currentSegment(run, comparison));
 	}
 
 	@Test

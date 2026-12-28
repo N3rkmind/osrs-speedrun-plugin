@@ -33,6 +33,12 @@ public enum TimeFormat
 		{
 			return millis(view.getElapsedMillis());
 		}
+
+		@Override
+		String elapsedSplit(SplitsView view)
+		{
+			return millis(view.getElapsedMillis() - (long) view.getSplitStart() * Constants.GAME_TICK_LENGTH);
+		}
 	},
 	TICKS("Game ticks")
 	{
@@ -53,6 +59,12 @@ public enum TimeFormat
 		{
 			return ticks(view.getTicks());
 		}
+
+		@Override
+		String elapsedSplit(SplitsView view)
+		{
+			return ticks(view.getTicks() - view.getSplitStart());
+		}
 	};
 
 	private final String displayName;
@@ -65,6 +77,11 @@ public enum TimeFormat
 	 * @return the text of the running timer
 	 */
 	abstract String elapsed(SplitsView view);
+
+	/**
+	 * @return the time spent so far on the current split alone
+	 */
+	abstract String elapsedSplit(SplitsView view);
 
 	@Override
 	public String toString()

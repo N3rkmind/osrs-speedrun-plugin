@@ -10,6 +10,8 @@ enum Section
 	TIMER,
 	/** Beside the time, or on a line of its own when the time is hidden. */
 	PERSONAL_BEST,
+	/** How long the current split has taken on its own. */
+	CURRENT_SPLIT,
 	GRAPH,
 	PREVIOUS_SEGMENT,
 	BEST_POSSIBLE_TIME,
