@@ -283,6 +283,7 @@ public class SpeedrunPlugin extends Plugin
 		switch (event.getKey())
 		{
 			case "timeFormat":
+			case "historySize":
 				clientThread.invoke(this::updateView);
 				break;
 			case "comparison":
@@ -460,7 +461,7 @@ public class SpeedrunPlugin extends Plugin
 			SplitRows.build(run, comparison, goldSplits, config.timeFormat()), getTimerColor(graph), getPersonalBestText(),
 			graph, SplitRows.previousSegment(run, comparison),
 			records.getBestPossibleTime(run.getSplits(), run.getTicks(), SplitRows.remaining(run, comparison)),
-			config.timeFormat());
+			config.timeFormat(), records.getHistory(config.historySize()), records.getPersonalBest());
 	}
 
 	boolean isOverlayVisible()

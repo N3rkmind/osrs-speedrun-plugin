@@ -9,7 +9,7 @@ import lombok.Value;
 @Value
 class SplitRow
 {
-	String name;
+	Step step;
 	String delta;
 	Color deltaColor;
 	String time;

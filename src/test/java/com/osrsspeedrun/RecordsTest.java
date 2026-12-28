@@ -78,13 +78,13 @@ public class RecordsTest
 		run.update(new MoonsState(Moon.ECLIPSE, false, EnumSet.of(Moon.ECLIPSE), Map.of()));
 
 		List<SplitRow> rows = SplitRows.build(run, splits(6, 200, 300), EnumSet.noneOf(Step.class), TimeFormat.TIME);
-		assertEquals("Eclipse Moon", rows.get(0).getName());
+		assertEquals("Eclipse Moon", rows.get(0).getStep().getDisplayName());
 		assertEquals("-3.0", rows.get(0).getDelta());
-		assertEquals("Blood Moon", rows.get(1).getName());
+		assertEquals("Blood Moon", rows.get(1).getStep().getDisplayName());
 		assertTrue(rows.get(1).isCurrent());
 		assertEquals("2:00.0", rows.get(1).getTime());
-		assertEquals("Blue Moon", rows.get(2).getName());
-		assertEquals("Lunar Chest", rows.get(3).getName());
+		assertEquals("Blue Moon", rows.get(2).getStep().getDisplayName());
+		assertEquals("Lunar Chest", rows.get(3).getStep().getDisplayName());
 	}
 
 	private static MoonsRun runAt(int ticks, int eclipseKill)
@@ -131,6 +131,29 @@ public class RecordsTest
 		records.addSegment(best, 2);
 		assertEquals(Integer.valueOf(260), records.getBestPossibleTime(run.getSplits(), 150, remaining));
 		assertEquals(Integer.valueOf(280), records.getBestPossibleTime(run.getSplits(), 200, remaining));
+	}
+
+	@Test
+	public void keepsTheLastRunsForEachSplit()
+	{
+		Records records = new Records();
+		List<Split> best = splits(90, 180, 270);
+		records.addRun(best);
+		for (int run = 1; run <= Records.MAX_HISTORY + 1; run++)
+		{
+			records.addRun(splits(100, 200 + run, 300));
+		}
+		assertEquals(Records.MAX_HISTORY, records.getHistory(100).size());
+
+		SplitHistory history = SplitHistory.of(Step.BLUE, records.getHistory(3), records.getPersonalBest());
+		assertEquals(List.of(149, 150, 151), history.getTimes());
+		assertEquals(149, history.getBest());
+		assertEquals(150, history.getAverage());
+
+		// The personal best is no longer among the last runs, but it is never lost.
+		assertFalse(records.getHistory(Records.MAX_HISTORY).contains(best));
+		assertEquals(best, records.getPersonalBest());
+		assertEquals(Integer.valueOf(90), history.getPersonalBest());
 	}
 
 	@Test

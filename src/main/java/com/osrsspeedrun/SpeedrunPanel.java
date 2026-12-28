@@ -2,9 +2,12 @@ package com.osrsspeedrun;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.function.Supplier;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -75,12 +78,7 @@ class SpeedrunPanel extends PluginPanel
 	private void refresh()
 	{
 		SplitsView current = view.get();
-		if (timerView.shown.getRows().size() != current.getRows().size())
-		{
-			timerView.revalidate();
-		}
-		timerView.shown = current;
-		timerView.repaint();
+		timerView.show(current);
 		status.setText(describe(current.getPhase()));
 		reset.setEnabled(current.getPhase() == MoonsRun.Phase.RUNNING);
 	}
@@ -102,10 +100,51 @@ class SpeedrunPanel extends PluginPanel
 	{
 		private SplitsView shown = SplitsView.EMPTY;
 
+		// The step whose last runs are shown, or null.
+		private Step selected;
+
+		private TimerView()
+		{
+			MouseAdapter mouse = new MouseAdapter()
+			{
+				@Override
+				public void mousePressed(MouseEvent e)
+				{
+					Step step = SplitsPainter.stepAt(shown, e.getY());
+					if (step != null)
+					{
+						selected = step == selected ? null : step;
+						revalidate();
+						repaint();
+					}
+				}
+
+				@Override
+				public void mouseMoved(MouseEvent e)
+				{
+					boolean onSplit = SplitsPainter.stepAt(shown, e.getY()) != null;
+					setCursor(Cursor.getPredefinedCursor(onSplit ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+				}
+			};
+			addMouseListener(mouse);
+			addMouseMotionListener(mouse);
+		}
+
+		private void show(SplitsView view)
+		{
+			if (shown.getRows().size() != view.getRows().size())
+			{
+				revalidate();
+			}
+			shown = view;
+			repaint();
+		}
+
 		@Override
 		public Dimension getPreferredSize()
 		{
-			return new Dimension(0, SplitsPainter.height(shown) + GraphPainter.HEIGHT + SplitsPainter.DETAILS_HEIGHT);
+			int history = selected == null ? HistoryPainter.HINT_HEIGHT : HistoryPainter.HEIGHT;
+			return new Dimension(0, SplitsPainter.height(shown) + GraphPainter.HEIGHT + SplitsPainter.DETAILS_HEIGHT + history);
 		}
 
 		@Override
@@ -117,6 +156,16 @@ class SpeedrunPanel extends PluginPanel
 			GraphPainter.paint(copy, shown.getGraph(), getWidth());
 			copy.translate(0, GraphPainter.HEIGHT);
 			SplitsPainter.paintDetails(copy, shown, getWidth());
+			copy.translate(0, SplitsPainter.DETAILS_HEIGHT);
+			if (selected == null)
+			{
+				HistoryPainter.paintHint(copy, getWidth());
+			}
+			else
+			{
+				SplitHistory history = SplitHistory.of(selected, shown.getHistory(), shown.getPersonalBestSplits());
+				HistoryPainter.paint(copy, selected, history, shown.getFormat(), getWidth());
+			}
 			copy.dispose();
 		}
 	}

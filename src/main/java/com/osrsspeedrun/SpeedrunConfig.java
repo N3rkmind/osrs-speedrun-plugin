@@ -5,6 +5,7 @@ import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.ConfigSection;
+import net.runelite.client.config.Range;
 
 @ConfigGroup(SpeedrunConfig.GROUP)
 public interface SpeedrunConfig extends Config
@@ -49,6 +50,17 @@ public interface SpeedrunConfig extends Config
 	default TimeFormat timeFormat()
 	{
 		return TimeFormat.TIME;
+	}
+
+	@Range(min = 2, max = Records.MAX_HISTORY)
+	@ConfigItem(
+		keyName = "historySize",
+		name = "Runs in split history",
+		description = "How many of your last finished runs to show when you click a split in the side panel."
+	)
+	default int historySize()
+	{
+		return 5;
 	}
 
 	@ConfigItem(

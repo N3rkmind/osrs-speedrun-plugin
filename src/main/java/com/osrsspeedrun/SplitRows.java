@@ -32,14 +32,14 @@ class SplitRows
 					color = SplitsPainter.GOLD;
 				}
 			}
-			rows.add(new SplitRow(split.getStep().getDisplayName(), delta, color, format.ticks(split.getTicks()), true, false));
+			rows.add(new SplitRow(split.getStep(), delta, color, format.ticks(split.getTicks()), true, false));
 		}
 
 		boolean current = run.getPhase() == MoonsRun.Phase.RUNNING;
 		for (Step step : remaining(run, comparison))
 		{
 			String time = rows.size() < comparison.size() ? format.ticks(comparison.get(rows.size()).getTicks()) : "-";
-			rows.add(new SplitRow(step.getDisplayName(), "", Color.WHITE, time, false, current));
+			rows.add(new SplitRow(step, "", Color.WHITE, time, false, current));
 			current = false;
 		}
 		return rows;
@@ -71,7 +71,7 @@ class SplitRows
 		return segment(run.getSplits(), last) - segment(comparison, last);
 	}
 
-	private static int segment(List<Split> splits, int position)
+	static int segment(List<Split> splits, int position)
 	{
 		return splits.get(position).getTicks() - (position == 0 ? 0 : splits.get(position - 1).getTicks());
 	}

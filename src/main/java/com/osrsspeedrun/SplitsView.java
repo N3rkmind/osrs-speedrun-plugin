@@ -13,7 +13,7 @@ import net.runelite.api.Constants;
 class SplitsView
 {
 	static final SplitsView EMPTY = new SplitsView(MoonsRun.Phase.WAITING, 0, 0, List.of(), Color.WHITE, "-",
-		DeltaGraph.EMPTY, null, null, TimeFormat.TIME);
+		DeltaGraph.EMPTY, null, null, TimeFormat.TIME, List.of(), List.of());
 
 	MoonsRun.Phase phase;
 	int ticks;
@@ -29,6 +29,10 @@ class SplitsView
 	@Nullable
 	Integer bestPossibleTime;
 	TimeFormat format;
+	/** The last finished runs, oldest first. */
+	List<List<Split>> history;
+	/** The splits of the best run, empty if there is none. */
+	List<Split> personalBestSplits;
 
 	/**
 	 * The time to display. Between two game ticks it follows the real clock, so that it moves smoothly.

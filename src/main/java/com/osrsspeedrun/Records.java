@@ -11,8 +11,12 @@ import javax.annotation.Nullable;
  */
 class Records
 {
+	/** More runs than this are not kept, which limits the size of the saved data. */
+	static final int MAX_HISTORY = 50;
+
 	private List<Split> personalBest = new ArrayList<>();
-	private List<Split> lastRun = new ArrayList<>();
+	/** The last finished runs, oldest first. */
+	private List<List<Split>> history = new ArrayList<>();
 	private Map<String, Integer> bestSegments = new HashMap<>();
 
 	/**
@@ -28,7 +32,15 @@ class Records
 	 */
 	List<Split> getComparison(ComparisonSource source)
 	{
-		return source == ComparisonSource.LAST_RUN && !lastRun.isEmpty() ? lastRun : personalBest;
+		return source == ComparisonSource.LAST_RUN && !history.isEmpty() ? history.get(history.size() - 1) : personalBest;
+	}
+
+	/**
+	 * @return at most this many of the last finished runs, oldest first
+	 */
+	List<List<Split>> getHistory(int count)
+	{
+		return List.copyOf(history.subList(Math.max(0, history.size() - count), history.size()));
 	}
 
 	/**
@@ -90,7 +102,11 @@ class Records
 	 */
 	boolean addRun(List<Split> splits)
 	{
-		lastRun = new ArrayList<>(splits);
+		history.add(new ArrayList<>(splits));
+		if (history.size() > MAX_HISTORY)
+		{
+			history.remove(0);
+		}
 		if (hasPersonalBest() && last(personalBest) <= last(splits))
 		{
 			return false;
@@ -106,9 +122,9 @@ class Records
 	{
 		return personalBest != null
 			&& bestSegments != null
-			&& lastRun != null
+			&& history != null
 			&& areValid(personalBest)
-			&& areValid(lastRun);
+			&& history.stream().allMatch(run -> run != null && areValid(run));
 	}
 
 	private static boolean areValid(List<Split> splits)

@@ -18,6 +18,8 @@ Times are counted in game ticks (0.6 seconds each), and the settings let you sho
 
 The graph shows how the gap changes during the run. The middle line is the run you compare with: above it you are ahead, below it you are behind. The side panel also shows the time gained or lost in the previous segment, and the best time still possible with your fastest segments.
 
+Click a split in the side panel to see how long it took in your last 5 finished runs. Higher is faster, and the dashed line is your personal best, which is always kept. The number of runs can be changed in the settings.
+
 To cancel a run by hand, click **Reset run** in the side panel.
 
 ## Event messages

@@ -4,6 +4,7 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
+import javax.annotation.Nullable;
 import lombok.experimental.UtilityClass;
 import net.runelite.client.ui.FontManager;
 
@@ -32,6 +33,16 @@ class SplitsPainter
 	static int height(SplitsView view)
 	{
 		return HEADER_HEIGHT + view.getRows().size() * ROW_HEIGHT + FOOTER_HEIGHT;
+	}
+
+	/**
+	 * @return the step whose row is at this height, or null
+	 */
+	@Nullable
+	static Step stepAt(SplitsView view, int y)
+	{
+		int row = Math.floorDiv(y - HEADER_HEIGHT, ROW_HEIGHT);
+		return row >= 0 && row < view.getRows().size() ? view.getRows().get(row).getStep() : null;
 	}
 
 	static void paint(Graphics2D graphics, SplitsView view, int width)
@@ -99,7 +110,7 @@ class SplitsPainter
 		graphics.drawLine(0, y, width - 1, y);
 
 		int baseline = y + 16;
-		drawLeft(graphics, row.getName(), PADDING, baseline, Color.WHITE);
+		drawLeft(graphics, row.getStep().getDisplayName(), PADDING, baseline, Color.WHITE);
 		drawRight(graphics, row.getDelta(), width - PADDING - TIME_WIDTH, baseline, row.getDeltaColor());
 		drawRight(graphics, row.getTime(), width - PADDING, baseline, row.isDone() ? Color.WHITE : DIMMED);
 	}
@@ -111,7 +122,7 @@ class SplitsPainter
 		drawLeft(graphics, text, x, (height + metrics.getAscent()) / 2, Color.WHITE);
 	}
 
-	private static void drawRight(Graphics2D graphics, String text, int right, int baseline, Color color)
+	static void drawRight(Graphics2D graphics, String text, int right, int baseline, Color color)
 	{
 		drawLeft(graphics, text, right - graphics.getFontMetrics().stringWidth(text), baseline, color);
 	}
