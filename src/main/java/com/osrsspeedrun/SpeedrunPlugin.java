@@ -635,6 +635,11 @@ public class SpeedrunPlugin extends Plugin
 			records.getSumOfBest(order), config.timeFormat(), records.getHistory(config.historySize()), records.getPersonalBest());
 	}
 
+	boolean isTiming()
+	{
+		return view.getPhase() == Run.Phase.RUNNING;
+	}
+
 	boolean isOverlayVisible()
 	{
 		if (!config.showOverlay())

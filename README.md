@@ -52,3 +52,5 @@ Short messages rise under the timer, like XP drops. Click **Settings** in the si
 ## Development
 
 Run the test client with `./gradlew run`, and the unit tests with `./gradlew test`.
+
+While the test client is open, `./gradlew reload` compiles the plugin and swaps it in without closing the client or logging out. The swap waits for the end of a run being timed. This tool is only in the test sources.
