@@ -37,6 +37,17 @@ class SplitsOverlay extends Overlay
 			Set<Section> sections = getSections(view);
 			SplitsPainter.paint(graphics, view, WIDTH, sections);
 			height = SplitsPainter.height(view, sections);
+
+			Finish finish = plugin.getFinish();
+			if (finish != null)
+			{
+				FinishPainter.paintBanner(graphics, finish, height, WIDTH, config.finishAnimation());
+				height += FinishPainter.BANNER_HEIGHT;
+				if (config.finishAnimation())
+				{
+					FinishPainter.paintEffects(graphics, finish, WIDTH, height);
+				}
+			}
 		}
 
 		EventDrops drops = plugin.getEventDrops();

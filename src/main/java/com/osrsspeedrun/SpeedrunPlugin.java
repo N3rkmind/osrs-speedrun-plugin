@@ -117,6 +117,7 @@ public class SpeedrunPlugin extends Plugin
 	private List<GameEvent> recording;
 
 	private final Set<GameObject> statues = new HashSet<>();
+	private Finish finish;
 	private final Set<String> goldSplits = new HashSet<>();
 	private Records records = new Records();
 
@@ -240,6 +241,7 @@ public class SpeedrunPlugin extends Plugin
 			case NONE:
 				break;
 			case STARTED:
+				finish = null;
 				goldSplits.clear();
 				comparison = records.getComparison(config.comparison());
 				break;
@@ -348,6 +350,15 @@ public class SpeedrunPlugin extends Plugin
 				{
 					clientThread.invoke(eventDrops::clear);
 				}
+				break;
+			case "finishAnimation":
+				clientThread.invoke(() ->
+				{
+					if (config.finishAnimation() && run.getPhase() != Run.Phase.RUNNING)
+					{
+						finish = new Finish(System.nanoTime(), true, "Example");
+					}
+				});
 				break;
 			case "comparison":
 				clientThread.invoke(() ->
@@ -472,8 +483,13 @@ public class SpeedrunPlugin extends Plugin
 
 	private void finish()
 	{
+		List<Split> best = records.getPersonalBest();
+		String detail = records.hasPersonalBest(route)
+			? config.timeFormat().delta(run.getTicks() - best.get(best.size() - 1).getTicks()) + " vs personal best"
+			: "First full run";
 		boolean newBest = records.addRun(run.getSplits());
 		saveRecords();
+		finish = new Finish(System.nanoTime(), newBest, detail);
 
 		if (config.announceFinish())
 		{
@@ -484,6 +500,7 @@ public class SpeedrunPlugin extends Plugin
 
 	private void resetRun()
 	{
+		finish = null;
 		run.reset();
 		goldSplits.clear();
 		comparison = records.getComparison(config.comparison());
@@ -606,9 +623,16 @@ public class SpeedrunPlugin extends Plugin
 		{
 			return false;
 		}
-		return route.isCustom()
-			? run.getPhase() != Run.Phase.WAITING
-			: run.getPhase() == Run.Phase.RUNNING || !statues.isEmpty();
+		return run.getPhase() == Run.Phase.RUNNING || getFinish() != null || !route.isCustom() && !statues.isEmpty();
+	}
+
+	/**
+	 * @return the end of the last run while it is still shown over the game, or null
+	 */
+	@Nullable
+	Finish getFinish()
+	{
+		return finish != null && finish.getAgeMillis() < config.finishSeconds() * 1000L ? finish : null;
 	}
 
 	private List<Route> getRoutes()

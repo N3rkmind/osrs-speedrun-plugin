@@ -6,6 +6,7 @@ import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.ConfigSection;
 import net.runelite.client.config.Range;
+import net.runelite.client.config.Units;
 
 @ConfigGroup(SpeedrunConfig.GROUP)
 public interface SpeedrunConfig extends Config
@@ -53,6 +54,28 @@ public interface SpeedrunConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(
+		keyName = "finishAnimation",
+		name = "Finish animation",
+		description = "Celebrate the end of a run over the game, with more for a personal best. Turning it on shows an example."
+	)
+	default boolean finishAnimation()
+	{
+		return true;
+	}
+
+	@Range(min = 1, max = 300)
+	@Units(Units.SECONDS)
+	@ConfigItem(
+		keyName = "finishSeconds",
+		name = "Keep result for",
+		description = "How long the timer stays over the game after a run ends."
+	)
+	default int finishSeconds()
+	{
+		return 20;
+	}
+
 	@ConfigSection(
 		name = "Timer in the game",
 		description = "What the timer over the game shows. The side panel always shows everything.",
@@ -63,7 +86,7 @@ public interface SpeedrunConfig extends Config
 	@ConfigItem(
 		keyName = "showOverlay",
 		name = "Show timer in the game",
-		description = "Show the timer over the game, during a run and near the boss rooms.",
+		description = "Show the timer over the game, during a run, for a while after it and near the Moons boss rooms.",
 		position = 5,
 		section = OVERLAY
 	)

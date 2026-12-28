@@ -20,6 +20,8 @@ The graph shows how the gap changes during the run. The middle line is the run y
 
 Click a split in the side panel to see how long it took in your last 5 finished runs. Higher is faster, and the dashed line is your personal best, which is always kept. The number of runs can be changed in the settings.
 
+When a run ends, a short animation plays over the game, with gold and confetti for a personal best, and the timer stays for 20 seconds. The settings can turn the animation off or change how long the timer stays.
+
 To cancel a run by hand, click **Reset run** in the side panel.
 
 ## Your own speedruns
