@@ -14,10 +14,10 @@ import net.runelite.client.ui.FontManager;
 @UtilityClass
 class CurvePainter
 {
-	static final int HEIGHT = 100;
+	static final int HEIGHT = 112;
 
-	private static final int TOP = 20;
-	private static final int BOTTOM = HEIGHT - 16;
+	private static final int TOP = 34;
+	private static final int BOTTOM = HEIGHT - 18;
 	private static final int LEFT = 16;
 	private static final int RIGHT = 34;
 	private static final int GHOST_ALPHA = 150;
@@ -98,6 +98,18 @@ class CurvePainter
 		graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
 
 		SplitsPainter.drawLeft(graphics, view.getComparisonName(), x[ghost.size() - 1] + 8, ghostEnd + 4, ghostColor);
+		for (int i = 0; i < splits.size() && i < ghost.size(); i++)
+		{
+			// Two dots can touch when the times are close, so the gap is also written.
+			int gap = SplitRows.segment(splits, i) - SplitRows.segment(ghost, i);
+			String label = view.getFormat().delta(gap);
+			int left = Math.max(2, x[i] - graphics.getFontMetrics().stringWidth(label) / 2);
+			int top = height(Math.min(SplitRows.segment(splits, i), SplitRows.segment(ghost, i)), fastest, slowest);
+			SplitsPainter.drawLeft(graphics, label, left, top - 6, gap <= 0 ? SplitsPainter.AHEAD : SplitsPainter.BEHIND);
+		}
+
+		String title = "Each split alone";
+		SplitsPainter.drawLeft(graphics, title, (width - graphics.getFontMetrics().stringWidth(title)) / 2, 13, Color.WHITE);
 		SplitsPainter.drawLeft(graphics, "Faster", 4, 13, SplitsPainter.DIMMED);
 		SplitsPainter.drawLeft(graphics, "Slower", 4, HEIGHT - 4, SplitsPainter.DIMMED);
 	}
