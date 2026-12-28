@@ -16,7 +16,6 @@ import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
-import net.runelite.api.Constants;
 import net.runelite.api.GameObject;
 import net.runelite.api.GameState;
 import net.runelite.api.MenuAction;
@@ -33,7 +32,10 @@ import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.ui.ClientToolbar;
+import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.util.ImageUtil;
 
 @Slf4j
 @PluginDescriptor(
@@ -53,6 +55,9 @@ public class SpeedrunPlugin extends Plugin
 
 	@Inject
 	private ClientThread clientThread;
+
+	@Inject
+	private ClientToolbar clientToolbar;
 
 	@Inject
 	private SpeedrunConfig config;
@@ -76,22 +81,34 @@ public class SpeedrunPlugin extends Plugin
 
 	// The personal best as it was when the run started, so a new record is still compared with the old one.
 	private List<Split> comparison = new ArrayList<>();
-	private long lastTickNanos;
 
 	@Getter
-	private List<SplitRow> rows = new ArrayList<>();
+	private volatile SplitsView view = SplitsView.EMPTY;
+
+	private NavigationButton navButton;
 
 	@Override
 	protected void startUp()
 	{
 		overlay.addMenuEntry(MenuAction.RUNELITE_OVERLAY, "Reset", "Speedrun Splits", entry -> resetRun());
 		overlayManager.add(overlay);
+
+		SpeedrunPanel panel = new SpeedrunPanel(this::getView, () -> clientThread.invoke(this::resetRun));
+		navButton = NavigationButton.builder()
+			.tooltip("Speedrun Splits")
+			.icon(ImageUtil.loadImageResource(getClass(), "panel_icon.png"))
+			.priority(7)
+			.panel(panel)
+			.build();
+		clientToolbar.addNavigation(navButton);
 		clientThread.invoke(this::loadRecords);
 	}
 
 	@Override
 	protected void shutDown()
 	{
+		clientToolbar.removeNavigation(navButton);
+		navButton = null;
 		overlayManager.remove(overlay);
 		overlay.removeMenuEntry(MenuAction.RUNELITE_OVERLAY, "Reset", "Speedrun Splits");
 		clientThread.invoke(() ->
@@ -143,12 +160,11 @@ public class SpeedrunPlugin extends Plugin
 	{
 		MoonsState state = readState();
 		MoonsRun.Event event = run.update(state);
-		lastTickNanos = System.nanoTime();
 
 		switch (event)
 		{
 			case NONE:
-				return;
+				break;
 			case STARTED:
 				goldSplits.clear();
 				comparison = records.getPersonalBest();
@@ -165,10 +181,13 @@ public class SpeedrunPlugin extends Plugin
 				break;
 		}
 
-		// The in-game speed task has its own timer. Logging it lets our start and end be checked against it.
-		log.debug("Moons run {} at tick {}: {}, splits {}, game timer {}", event, run.getTicks(), state, run.getSplits(),
-			client.getVarpValue(VarPlayerID.CA_PMOON_TIME));
-		updateRows();
+		if (event != MoonsRun.Event.NONE)
+		{
+			// The in-game speed task has its own timer. Logging it lets our start and end be checked against it.
+			log.debug("Moons run {} at tick {}: {}, splits {}, game timer {}", event, run.getTicks(), state, run.getSplits(),
+				client.getVarpValue(VarPlayerID.CA_PMOON_TIME));
+		}
+		updateView();
 	}
 
 	private MoonsState readState()
@@ -226,7 +245,7 @@ public class SpeedrunPlugin extends Plugin
 		run.reset();
 		goldSplits.clear();
 		comparison = records.getPersonalBest();
-		updateRows();
+		updateView();
 	}
 
 	private void loadRecords()
@@ -256,44 +275,32 @@ public class SpeedrunPlugin extends Plugin
 		configManager.setRSProfileConfiguration(SpeedrunConfig.GROUP, RECORDS_KEY, gson.toJson(records));
 	}
 
-	private void updateRows()
+	private void updateView()
 	{
-		rows = SplitRows.build(run, comparison, goldSplits);
+		view = new SplitsView(run.getPhase(), run.getTicks(), System.nanoTime(),
+			SplitRows.build(run, comparison, goldSplits), getTimerColor(), getPersonalBestText());
 	}
 
 	boolean isOverlayVisible()
 	{
-		return run.getPhase() == MoonsRun.Phase.RUNNING || !statues.isEmpty();
+		return config.showOverlay() && (run.getPhase() == MoonsRun.Phase.RUNNING || !statues.isEmpty());
 	}
 
-	/**
-	 * The time to display. Between two game ticks it follows the real clock, so that it moves smoothly.
-	 */
-	long getElapsedMillis()
-	{
-		long millis = (long) run.getTicks() * Constants.GAME_TICK_LENGTH;
-		if (run.getPhase() == MoonsRun.Phase.RUNNING)
-		{
-			millis += Math.min((System.nanoTime() - lastTickNanos) / 1_000_000, Constants.GAME_TICK_LENGTH - 1);
-		}
-		return millis;
-	}
-
-	Color getTimerColor()
+	private Color getTimerColor()
 	{
 		if (run.getPhase() == MoonsRun.Phase.WAITING)
 		{
 			return Color.WHITE;
 		}
-		int position = Math.min(run.getSplits().size(), Moon.values().length - 1);
 		if (comparison.isEmpty())
 		{
-			return SplitsOverlay.AHEAD;
+			return SplitsPainter.AHEAD;
 		}
-		return run.getTicks() <= comparison.get(position).getTicks() ? SplitsOverlay.AHEAD : SplitsOverlay.BEHIND;
+		int position = Math.min(run.getSplits().size(), Moon.values().length - 1);
+		return run.getTicks() <= comparison.get(position).getTicks() ? SplitsPainter.AHEAD : SplitsPainter.BEHIND;
 	}
 
-	String getPersonalBestText()
+	private String getPersonalBestText()
 	{
 		List<Split> best = records.getPersonalBest();
 		return best.isEmpty() ? "-" : TimeFormat.ticks(best.get(best.size() - 1).getTicks());

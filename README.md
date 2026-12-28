@@ -2,6 +2,8 @@
 
 A RuneLite plugin that times activities automatically and shows the splits live, in the style of LiveSplit.
 
+The timer is in the RuneLite sidebar: click the stopwatch icon. It can also be shown over the game, which can be turned off in the plugin's settings.
+
 ## Moons of Peril
 
 - **Start:** when you enter the first boss room (the room with the statue), with none of the three Moons defeated yet. Gathering supplies before that does not count.
@@ -12,7 +14,7 @@ A RuneLite plugin that times activities automatically and shows the splits live,
 
 Each split is compared with the same split of your personal best: green is ahead, red is behind, and gold is your fastest segment so far. Records are saved separately for each account.
 
-To cancel a run by hand, hold Shift, right-click the overlay and choose **Reset**.
+To cancel a run by hand, click **Reset run** in the side panel.
 
 ## Development
 

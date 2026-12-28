@@ -25,10 +25,10 @@ class SplitRows
 			{
 				int difference = split.getTicks() - comparison.get(rows.size()).getTicks();
 				delta = TimeFormat.delta(difference);
-				color = difference <= 0 ? SplitsOverlay.AHEAD : SplitsOverlay.BEHIND;
+				color = difference <= 0 ? SplitsPainter.AHEAD : SplitsPainter.BEHIND;
 				if (goldSplits.contains(split.getMoon()))
 				{
-					color = SplitsOverlay.GOLD;
+					color = SplitsPainter.GOLD;
 				}
 			}
 			rows.add(new SplitRow(split.getMoon().getDisplayName(), delta, color, TimeFormat.ticks(split.getTicks()), true, false));
