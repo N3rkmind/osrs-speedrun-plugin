@@ -28,6 +28,9 @@ import net.runelite.api.GameObject;
 import net.runelite.api.GameState;
 import net.runelite.api.MenuAction;
 import net.runelite.api.NPC;
+import net.runelite.api.ObjectComposition;
+import net.runelite.api.Player;
+import net.runelite.api.coords.WorldArea;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.ActorDeath;
 import net.runelite.api.events.ChatMessage;
@@ -116,8 +119,13 @@ public class SpeedrunPlugin extends Plugin
 	private final MoonEvents moonEvents = new MoonEvents();
 	private final BossFights bossFights = new BossFights();
 
-	private final Clicks clicks = new Clicks();
+	private final Interactions interactions = new Interactions();
 	private int lastClickTick;
+	// What the last click was on: one of these, or neither.
+	private NPC clickedNpc;
+	private WorldArea clickedArea;
+	private WorldPoint lastLocation;
+	private int walkAnimation = -1;
 	private final List<GameEvent> tickEvents = new ArrayList<>();
 
 	private final MoonsRun moonsRun = new MoonsRun();
@@ -200,7 +208,10 @@ public class SpeedrunPlugin extends Plugin
 	{
 		moonEvents.reset();
 		bossFights.reset();
-		clicks.reset();
+		interactions.reset();
+		clickedNpc = null;
+		clickedArea = null;
+		lastLocation = null;
 		tickEvents.clear();
 	}
 
@@ -241,6 +252,7 @@ public class SpeedrunPlugin extends Plugin
 	{
 		MoonsState state = readState();
 		moonEvents.update(state).forEach(this::showEvent);
+		updateInteractions();
 		List<GameEvent> events = TickEvents.arrange(tickEvents);
 		if (recording != null)
 		{
@@ -351,17 +363,73 @@ public class SpeedrunPlugin extends Plugin
 			case GROUND_ITEM_FIFTH_OPTION:
 				click(event);
 				break;
+			case WALK:
+				interactions.cancel();
+				break;
 		}
 	}
 
 	private void click(MenuOptionClicked event)
 	{
 		lastClickTick = client.getTickCount();
-		String target = Text.removeTags(event.getMenuTarget()).trim();
-		String place = event.getId() + ":" + event.getParam0() + ":" + event.getParam1();
-		if (clicks.click(event.getMenuOption() + target + place, lastClickTick))
+		String name = Text.removeTags(event.getMenuTarget()).trim();
+		String target = event.getMenuOption() + name + event.getId() + ":" + event.getParam0() + ":" + event.getParam1();
+		interactions.click(target, GameEvent.interaction(event.getMenuOption(), name), lastClickTick);
+		clickedNpc = event.getMenuEntry().getNpc();
+		clickedArea = clickedNpc == null ? findArea(event) : null;
+	}
+
+	private WorldArea findArea(MenuOptionClicked event)
+	{
+		int size = 1;
+		if (!event.getMenuAction().name().contains("GROUND_ITEM"))
 		{
-			showEvent(GameEvent.interaction(event.getMenuOption(), target));
+			// How the object is turned does not matter this much.
+			ObjectComposition object = client.getObjectDefinition(event.getId());
+			size = Math.max(object.getSizeX(), object.getSizeY());
+		}
+		return new WorldArea(WorldPoint.fromScene(client.getTopLevelWorldView(), event.getParam0(), event.getParam1(), 0), size, size);
+	}
+
+	private void updateInteractions()
+	{
+		Player player = client.getLocalPlayer();
+		if (player == null)
+		{
+			return;
+		}
+		WorldPoint location = player.getWorldLocation();
+		int moved = lastLocation == null ? 0 : location.distanceTo2D(lastLocation);
+		lastLocation = location;
+
+		// Walking over a log, for example, changes how the player walks instead of playing an animation.
+		boolean animating = player.getAnimation() != -1 || player.getWalkAnimation() != walkAnimation;
+		if (player.getAnimation() == -1 && moved == 0 && !interactions.isPlanning())
+		{
+			// Only learned while standing around, so not from the log itself.
+			walkAnimation = player.getWalkAnimation();
+		}
+
+		int distance = Integer.MAX_VALUE;
+		if (clickedNpc != null)
+		{
+			distance = player.getInteracting() == clickedNpc ? clickedNpc.getWorldArea().distanceTo2D(location) : distance;
+			// An attack or a spell does not need the player to come close.
+			distance = animating ? Math.min(distance, 1) : distance;
+		}
+		else if (clickedArea != null)
+		{
+			distance = clickedArea.distanceTo2D(location);
+		}
+		if (interactions.isPlanning())
+		{
+			log.debug("Player: animation {}, walk {} (usually {}), moved {}, distance {}", player.getAnimation(),
+				player.getWalkAnimation(), walkAnimation, moved, distance);
+		}
+		GameEvent event = interactions.update(animating, moved, distance, client.getTickCount());
+		if (event != null)
+		{
+			showEvent(event);
 		}
 	}
 
@@ -382,6 +450,10 @@ public class SpeedrunPlugin extends Plugin
 			return;
 		}
 
+		if (message.getMessage().startsWith("I can't reach that"))
+		{
+			interactions.cancel();
+		}
 		GameEvent event = ChatEvents.parse(message.getMessage());
 		if (event != null)
 		{
@@ -693,15 +765,14 @@ public class SpeedrunPlugin extends Plugin
 		if (recording != null && !recording.isEmpty())
 		{
 			recording.remove(recording.size() - 1);
-			// The same click counts again right away.
-			clicks.reset();
+			interactions.forgetUsed();
 		}
 	}
 
 	private void setRecording(boolean on)
 	{
 		recording = on ? new ArrayList<>() : null;
-		clicks.reset();
+		interactions.forgetUsed();
 		resetRun();
 	}
 

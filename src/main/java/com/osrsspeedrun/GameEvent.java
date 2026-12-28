@@ -13,7 +13,7 @@ class GameEvent
 {
 	enum Category
 	{
-		/** A click on something in the world. It counts at the click, whether or not it works. */
+		/** The player began to use something in the world. A click that leads to nothing is not one. */
 		INTERACTION,
 		/** Something begins, such as entering a boss room or the first hit on a boss. */
 		START,

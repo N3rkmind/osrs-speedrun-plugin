@@ -47,9 +47,9 @@ To cancel a run by hand, click **Stop run** in the side panel.
 
 Click the **New speedrun** tile in the side panel and do your run once. Every event below appears in a list as it happens. Give the run a name, keep the events you want and click **Save**. To make one without playing, click **+ Add an event** and choose among the Moons of Peril events and those you have seen before. The first event starts the timer, the last one ends it, and those between are splits, in that order.
 
-Clicks on objects, characters and items on the ground are events too, and count at the click. Repeated clicks on the same thing are one event. They are only listed while making a speedrun. Walking, the inventory and the other menus are left out.
+Using an object, a character or an item on the ground is an event too. It counts when your character begins to do it, so a click that leads to nothing does not. They are only listed while making a speedrun. Walking, the inventory and the other menus are left out.
 
-For an Agility course, click **New speedrun** before its first obstacle and do one lap. The click on the first obstacle starts the timer, the click on each next one is a split, and the end of the lap stops it and starts the next lap. A lap that misses an obstacle is not saved, and a minute without a click cancels it.
+For an Agility course, click **New speedrun** before its first obstacle and do one lap. Beginning the first obstacle starts the timer, beginning each next one is a split, and the end of the lap stops it and starts the next lap. A lap that misses an obstacle is not saved, and a minute without a click cancels it.
 
 **Undo last** takes the last event off the list, and **Reset** empties it so that you can begin again.
 

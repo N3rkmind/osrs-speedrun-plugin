@@ -98,16 +98,42 @@ public class EventsTest
 	}
 
 	@Test
-	public void mergesImpatientClicks()
+	public void countsAnInteractionWhenItBeginsAndNotAtTheClick()
 	{
-		Clicks clicks = new Clicks();
-		assertTrue(clicks.click("Leap Gap 1", 10));
-		assertFalse(clicks.click("Leap Gap 1", 18));
-		assertFalse(clicks.click("Leap Gap 1", 26));
-		assertTrue(clicks.click("Leap Gap 2", 27));
-		assertTrue(clicks.click("Leap Gap 2", 60));
-		clicks.reset();
-		assertTrue(clicks.click("Leap Gap 2", 61));
+		GameEvent talk = GameEvent.interaction("Talk-to", "Bobawu");
+		GameEvent stone = GameEvent.interaction("Jump-to", "Stepping stone");
+		GameEvent tree = GameEvent.interaction("Climb", "Tropical tree");
+		Interactions interactions = new Interactions();
+
+		// The first click is replaced before the player gets there.
+		interactions.click("talk", talk, 10);
+		assertNull(interactions.update(false, 2, 6, 11));
+		interactions.click("stone", stone, 11);
+		assertNull(interactions.update(false, 2, 4, 12));
+		assertNull(interactions.update(false, 1, 1, 13));
+		assertEquals(stone, interactions.update(true, 0, 1, 14));
+
+		// Impatient clicks do not count, and the next obstacle waits for the end of this one.
+		interactions.click("stone", stone, 15);
+		interactions.click("tree", tree, 15);
+		assertNull(interactions.update(true, 1, 1, 16));
+		assertNull(interactions.update(false, 1, 1, 17));
+		assertEquals(tree, interactions.update(true, 0, 1, 18));
+		assertNull(interactions.update(false, 0, 1, 30));
+	}
+
+	@Test
+	public void countsWhatHasNoAnimationOnceThePlayerStandsThere()
+	{
+		GameEvent door = GameEvent.interaction("Open", "Door");
+		Interactions interactions = new Interactions();
+		interactions.click("door", door, 10);
+		assertNull(interactions.update(false, 2, 1, 11));
+		assertEquals(door, interactions.update(false, 0, 1, 12));
+
+		interactions.click("door", door, 40);
+		interactions.cancel();
+		assertNull(interactions.update(false, 0, 1, 43));
 	}
 
 	@Test

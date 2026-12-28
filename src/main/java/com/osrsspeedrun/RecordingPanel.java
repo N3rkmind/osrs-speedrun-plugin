@@ -48,7 +48,7 @@ class RecordingPanel extends JPanel
 		JPanel header = new JPanel(new BorderLayout(0, 8));
 		header.setOpaque(false);
 		header.add(new PageHeader("New speedrun", () -> controller.setRecording(false)), BorderLayout.NORTH);
-		header.add(createText("Do your run once, or add its events yourself. What you click is listed too. For a course, begin at its first obstacle and do one lap.",
+		header.add(createText("Do your run once, or add its events yourself. What you use is listed too. For a course, begin at its first obstacle and do one lap.",
 			Stone.DIMMED), BorderLayout.CENTER);
 		add(header, BorderLayout.NORTH);
 
