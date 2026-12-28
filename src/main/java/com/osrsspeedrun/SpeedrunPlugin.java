@@ -82,6 +82,8 @@ public class SpeedrunPlugin extends Plugin
 	private static final int MAX_RECORDING = 200;
 	// A lap without a click for this many ticks is over.
 	private static final int LAP_BREAK = 100;
+	// Standing for this many ticks is not part of an obstacle.
+	private static final int STOOD = 5;
 
 	// How close to an entry statue, in tiles, counts as being in its boss room.
 	private static final int BOSS_ROOM_RADIUS = 12;
@@ -129,7 +131,10 @@ public class SpeedrunPlugin extends Plugin
 	private WorldPoint lastLocation;
 	private boolean gainedXp;
 	private final Map<Skill, Integer> xp = new EnumMap<>(Skill.class);
+	/** The usual one, or -1 while it is not known. */
 	private int walkAnimation = -1;
+	private int lastWalkAnimation = -1;
+	private int stoodTicks;
 	private final List<GameEvent> tickEvents = new ArrayList<>();
 
 	private final MoonsRun moonsRun = new MoonsRun();
@@ -431,12 +436,15 @@ public class SpeedrunPlugin extends Plugin
 		lastLocation = location;
 
 		// Walking over a log, for example, changes how the player walks instead of playing an animation.
-		boolean animating = player.getAnimation() != -1 || player.getWalkAnimation() != walkAnimation;
-		if (player.getAnimation() == -1 && moved == 0 && !interactions.isPlanning())
+		int walk = player.getWalkAnimation();
+		stoodTicks = moved == 0 && player.getAnimation() == -1 && walk == lastWalkAnimation ? stoodTicks + 1 : 0;
+		lastWalkAnimation = walk;
+		// Obstacles are crossed one tile at a time, so running or standing for a while shows the usual way to walk.
+		if (player.getAnimation() == -1 && moved == 2 || stoodTicks >= STOOD)
 		{
-			// Only learned while standing around, so not from the log itself.
-			walkAnimation = player.getWalkAnimation();
+			walkAnimation = walk;
 		}
+		boolean animating = player.getAnimation() != -1 || walkAnimation != -1 && walk != walkAnimation;
 
 		int distance = Integer.MAX_VALUE;
 		if (clickedNpc != null)
@@ -704,6 +712,10 @@ public class SpeedrunPlugin extends Plugin
 
 	private void resetRun()
 	{
+		if (run.getPhase() == Run.Phase.RUNNING)
+		{
+			log.debug("{} run reset at tick {}", route.getName(), run.getTicks());
+		}
 		finish = null;
 		run.reset();
 		goldSplits.clear();

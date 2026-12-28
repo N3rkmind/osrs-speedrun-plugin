@@ -135,6 +135,41 @@ public class EventsTest
 	}
 
 	@Test
+	public void followsARealLapOfApeAtoll()
+	{
+		// When each obstacle was clicked, when it began and when it gave XP, in ticks.
+		String[] names = {"Stepping stone", "Tropical tree", "Monkeybars", "Skull slope", "Rope"};
+		int[] clicks = {3, 14, 19, 27, 36};
+		int[] begins = {8, 16, 22, 30, 43};
+		int[] gains = {13, 19, 27, 34, 48};
+		Interactions interactions = new Interactions();
+		List<String> used = new ArrayList<>();
+		for (int tick = 0; tick < 60; tick++)
+		{
+			boolean busy = false;
+			boolean xp = false;
+			for (int i = 0; i < names.length; i++)
+			{
+				busy |= tick >= begins[i] && tick < gains[i];
+				xp |= tick == gains[i];
+			}
+			GameEvent event = interactions.update(busy, 1, 1, xp, tick);
+			if (event != null)
+			{
+				used.add(event.getName() + " " + tick);
+			}
+			for (int i = 0; i < names.length; i++)
+			{
+				if (tick == clicks[i])
+				{
+					interactions.click(names[i], GameEvent.interaction("", names[i]), tick);
+				}
+			}
+		}
+		assertEquals(List.of("Stepping stone 13", "Tropical tree 19", "Monkeybars 27", "Skull slope 34", "Rope 48"), used);
+	}
+
+	@Test
 	public void countsAnInteractionWithoutXpWhenItIsOver()
 	{
 		GameEvent door = GameEvent.interaction("Open", "Door");
