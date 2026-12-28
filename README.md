@@ -73,4 +73,4 @@ Short messages rise under the timer, like XP drops. Click the gear in the side p
 
 Run the test client with `./gradlew run`, and the unit tests with `./gradlew test`.
 
-While the test client is open, `./gradlew reload` compiles the plugin and swaps it in without closing the client or logging out. The swap waits for the end of a run being timed or a speedrun being made. This tool is only in the test sources.
+While the test client is open, `./gradlew reload` compiles the plugin and swaps it in without closing the client or logging out. The swap waits for the end of a run being timed or a speedrun being made. It does not wait for a lap of a course. This tool is only in the test sources.

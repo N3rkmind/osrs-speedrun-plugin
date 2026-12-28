@@ -976,11 +976,13 @@ public class SpeedrunPlugin extends Plugin
 	}
 
 	/**
-	 * @return whether a run is being timed or recorded, or its result is still shown
+	 * @return whether a run is being timed or recorded, or its result is still shown. Laps do not count: they are short and
+	 * follow each other, so waiting for a break between them could take forever.
 	 */
 	boolean isTiming()
 	{
-		return view.getPhase() == Run.Phase.RUNNING || view.getRecording() != null || getFinish() != null;
+		boolean timing = view.getPhase() == Run.Phase.RUNNING || getFinish() != null;
+		return view.getRecording() != null || timing && !view.getRoute().isLap();
 	}
 
 	boolean isOverlayVisible()
