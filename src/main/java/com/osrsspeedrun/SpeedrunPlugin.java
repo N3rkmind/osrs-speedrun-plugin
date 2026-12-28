@@ -282,6 +282,9 @@ public class SpeedrunPlugin extends Plugin
 
 		switch (event.getKey())
 		{
+			case "timeFormat":
+				clientThread.invoke(this::updateView);
+				break;
 			case "comparison":
 				clientThread.invoke(() ->
 				{
@@ -410,7 +413,7 @@ public class SpeedrunPlugin extends Plugin
 
 		if (config.announceFinish())
 		{
-			String message = "Moons of Peril: " + TimeFormat.ticks(run.getTicks()) + (newBest ? " (new personal best)" : "");
+			String message = "Moons of Peril: " + config.timeFormat().ticks(run.getTicks()) + (newBest ? " (new personal best)" : "");
 			client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", message, null);
 		}
 	}
@@ -454,9 +457,10 @@ public class SpeedrunPlugin extends Plugin
 	{
 		DeltaGraph graph = DeltaGraph.build(run, comparison, goldSplits);
 		view = new SplitsView(run.getPhase(), run.getTicks(), System.nanoTime(),
-			SplitRows.build(run, comparison, goldSplits), getTimerColor(graph), getPersonalBestText(),
+			SplitRows.build(run, comparison, goldSplits, config.timeFormat()), getTimerColor(graph), getPersonalBestText(),
 			graph, SplitRows.previousSegment(run, comparison),
-			records.getBestPossibleTime(run.getSplits(), run.getTicks(), SplitRows.remaining(run, comparison)));
+			records.getBestPossibleTime(run.getSplits(), run.getTicks(), SplitRows.remaining(run, comparison)),
+			config.timeFormat());
 	}
 
 	boolean isOverlayVisible()
@@ -476,7 +480,7 @@ public class SpeedrunPlugin extends Plugin
 	private String getPersonalBestText()
 	{
 		List<Split> best = records.getPersonalBest();
-		return !records.hasPersonalBest() ? "-" : TimeFormat.ticks(best.get(best.size() - 1).getTicks());
+		return !records.hasPersonalBest() ? "-" : config.timeFormat().ticks(best.get(best.size() - 1).getTicks());
 	}
 
 	@Provides

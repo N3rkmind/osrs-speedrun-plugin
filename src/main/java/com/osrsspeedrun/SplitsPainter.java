@@ -54,7 +54,7 @@ class SplitsPainter
 		graphics.drawLine(0, y, width - 1, y);
 
 		graphics.setFont(FontManager.getRunescapeBoldFont().deriveFont(32f));
-		String time = TimeFormat.millis(view.getElapsedMillis());
+		String time = view.getFormat().elapsed(view);
 		drawRight(graphics, time, width - PADDING, y + 33, view.getTimerColor());
 
 		graphics.setFont(FontManager.getRunescapeSmallFont());
@@ -72,11 +72,11 @@ class SplitsPainter
 		graphics.setFont(FontManager.getRunescapeFont());
 
 		Integer previous = view.getPreviousSegment();
-		drawDetail(graphics, "Previous segment", previous == null ? "-" : TimeFormat.delta(previous),
+		drawDetail(graphics, "Previous segment", previous == null ? "-" : view.getFormat().delta(previous),
 			previous == null ? DIMMED : previous <= 0 ? AHEAD : BEHIND, 0, width);
 
 		Integer best = view.getBestPossibleTime();
-		drawDetail(graphics, "Best possible time", best == null ? "-" : TimeFormat.ticks(best),
+		drawDetail(graphics, "Best possible time", best == null ? "-" : view.getFormat().ticks(best),
 			best == null ? DIMMED : Color.WHITE, ROW_HEIGHT, width);
 	}
 

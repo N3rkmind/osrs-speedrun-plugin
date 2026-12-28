@@ -14,6 +14,8 @@ The timer is in the RuneLite sidebar: click the stopwatch icon. It can also be s
 
 Each split is compared with the same split of your personal best, or of your last run if you choose that in the settings: green is ahead, red is behind, and gold is your fastest segment so far. Records are saved separately for each account.
 
+Times are counted in game ticks (0.6 seconds each), and the settings let you show them as ticks instead of minutes and seconds.
+
 The graph shows how the gap changes during the run. The middle line is the run you compare with: above it you are ahead, below it you are behind. The side panel also shows the time gained or lost in the previous segment, and the best time still possible with your fastest segments.
 
 To cancel a run by hand, click **Reset run** in the side panel.

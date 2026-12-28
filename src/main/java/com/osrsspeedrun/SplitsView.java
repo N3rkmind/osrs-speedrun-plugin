@@ -13,7 +13,7 @@ import net.runelite.api.Constants;
 class SplitsView
 {
 	static final SplitsView EMPTY = new SplitsView(MoonsRun.Phase.WAITING, 0, 0, List.of(), Color.WHITE, "-",
-		DeltaGraph.EMPTY, null, null);
+		DeltaGraph.EMPTY, null, null, TimeFormat.TIME);
 
 	MoonsRun.Phase phase;
 	int ticks;
@@ -28,6 +28,7 @@ class SplitsView
 	/** In ticks. */
 	@Nullable
 	Integer bestPossibleTime;
+	TimeFormat format;
 
 	/**
 	 * The time to display. Between two game ticks it follows the real clock, so that it moves smoothly.

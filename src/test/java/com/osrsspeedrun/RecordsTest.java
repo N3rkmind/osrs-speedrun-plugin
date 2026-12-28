@@ -61,7 +61,7 @@ public class RecordsTest
 		assertTrue(records.isValid());
 		assertFalse(records.hasPersonalBest());
 
-		List<SplitRow> rows = SplitRows.build(new MoonsRun(), records.getPersonalBest(), EnumSet.noneOf(Step.class));
+		List<SplitRow> rows = SplitRows.build(new MoonsRun(), records.getPersonalBest(), EnumSet.noneOf(Step.class), TimeFormat.TIME);
 		assertEquals("6:09.6", rows.get(2).getTime());
 		assertEquals("-", rows.get(3).getTime());
 
@@ -77,7 +77,7 @@ public class RecordsTest
 		run.update(new MoonsState(Moon.ECLIPSE, false, EnumSet.noneOf(Moon.class), Map.of()));
 		run.update(new MoonsState(Moon.ECLIPSE, false, EnumSet.of(Moon.ECLIPSE), Map.of()));
 
-		List<SplitRow> rows = SplitRows.build(run, splits(6, 200, 300), EnumSet.noneOf(Step.class));
+		List<SplitRow> rows = SplitRows.build(run, splits(6, 200, 300), EnumSet.noneOf(Step.class), TimeFormat.TIME);
 		assertEquals("Eclipse Moon", rows.get(0).getName());
 		assertEquals("-3.0", rows.get(0).getDelta());
 		assertEquals("Blood Moon", rows.get(1).getName());
@@ -146,10 +146,14 @@ public class RecordsTest
 	@Test
 	public void formatsTimes()
 	{
-		assertEquals("0:00.6", TimeFormat.ticks(1));
-		assertEquals("6:00.0", TimeFormat.ticks(600));
-		assertEquals("1:00:00.0", TimeFormat.ticks(6000));
-		assertEquals("+0.6", TimeFormat.delta(1));
-		assertEquals("-1:00.0", TimeFormat.delta(-100));
+		assertEquals("0:00.6", TimeFormat.TIME.ticks(1));
+		assertEquals("6:00.0", TimeFormat.TIME.ticks(600));
+		assertEquals("1:00:00.0", TimeFormat.TIME.ticks(6000));
+		assertEquals("+0.6", TimeFormat.TIME.delta(1));
+		assertEquals("-1:00.0", TimeFormat.TIME.delta(-100));
+
+		assertEquals("162", TimeFormat.TICKS.ticks(162));
+		assertEquals("-14", TimeFormat.TICKS.delta(-14));
+		assertEquals("+9", TimeFormat.TICKS.delta(9));
 	}
 }

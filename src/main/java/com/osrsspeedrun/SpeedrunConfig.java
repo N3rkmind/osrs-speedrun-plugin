@@ -42,6 +42,16 @@ public interface SpeedrunConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "timeFormat",
+		name = "Time format",
+		description = "Show and compare in minutes and seconds, or in game ticks (0.6 seconds each). Records are the same either way."
+	)
+	default TimeFormat timeFormat()
+	{
+		return TimeFormat.TIME;
+	}
+
+	@ConfigItem(
 		keyName = "announceFinish",
 		name = "Final time in chat",
 		description = "Show your final time in the chatbox when a run ends. Only you can see it."
