@@ -166,8 +166,11 @@ public class RecordsTest
 		Records records = new Records();
 		records.addRun(splits(100, 200, 300));
 		records.addRun(splits(110, 210, 310));
-		assertEquals(splits(100, 200, 300), records.getComparison(ComparisonSource.PERSONAL_BEST));
-		assertEquals(splits(110, 210, 310), records.getComparison(ComparisonSource.LAST_RUN));
+		assertEquals(splits(100, 200, 300), records.getComparison(ComparisonSource.PERSONAL_BEST, 5));
+		assertEquals(splits(110, 210, 310), records.getComparison(ComparisonSource.LAST_RUN, 5));
+		assertEquals(splits(105, 205, 305), records.getComparison(ComparisonSource.AVERAGE, 5));
+		assertEquals(splits(110, 210, 310), records.getComparison(ComparisonSource.AVERAGE, 1));
+		assertTrue(new Records().getComparison(ComparisonSource.AVERAGE, 5).isEmpty());
 	}
 
 	@Test

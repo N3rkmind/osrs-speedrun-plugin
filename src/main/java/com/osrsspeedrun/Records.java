@@ -28,11 +28,32 @@ class Records
 	}
 
 	/**
+	 * @param averageSize how many of the last runs the average is made of
 	 * @return the splits to compare a run with, empty if there are none yet
 	 */
-	List<Split> getComparison(ComparisonSource source)
+	List<Split> getComparison(ComparisonSource source, int averageSize)
 	{
-		return source == ComparisonSource.LAST_RUN && !history.isEmpty() ? history.get(history.size() - 1) : personalBest;
+		if (history.isEmpty() || source == ComparisonSource.PERSONAL_BEST)
+		{
+			return personalBest;
+		}
+		return source == ComparisonSource.LAST_RUN ? history.get(history.size() - 1) : average(getHistory(averageSize));
+	}
+
+	/**
+	 * Averages the time at each position, since the Moons can be fought in any order. The names are those of the last run.
+	 */
+	private static List<Split> average(List<List<Split>> runs)
+	{
+		List<Split> average = new ArrayList<>();
+		List<Split> lastRun = runs.get(runs.size() - 1);
+		for (int i = 0; i < lastRun.size(); i++)
+		{
+			int position = i;
+			double ticks = runs.stream().mapToInt(run -> run.get(position).getTicks()).average().orElse(0);
+			average.add(new Split(lastRun.get(i).getStep(), (int) Math.round(ticks)));
+		}
+		return average;
 	}
 
 	/**

@@ -6,7 +6,8 @@ import lombok.RequiredArgsConstructor;
 public enum ComparisonSource
 {
 	PERSONAL_BEST("Personal best"),
-	LAST_RUN("Last run");
+	LAST_RUN("Last run"),
+	AVERAGE("Average");
 
 	private final String displayName;
 

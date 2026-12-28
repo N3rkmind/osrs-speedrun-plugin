@@ -243,7 +243,7 @@ public class SpeedrunPlugin extends Plugin
 			case STARTED:
 				finish = null;
 				goldSplits.clear();
-				comparison = records.getComparison(config.comparison());
+				comparison = records.getComparison(config.comparison(), config.historySize());
 				break;
 			case SPLIT:
 				saveNewSegments();
@@ -342,7 +342,6 @@ public class SpeedrunPlugin extends Plugin
 		switch (event.getKey())
 		{
 			case "timeFormat":
-			case "historySize":
 				clientThread.invoke(this::updateView);
 				break;
 			case "showEvents":
@@ -360,6 +359,7 @@ public class SpeedrunPlugin extends Plugin
 					}
 				});
 				break;
+			case "historySize":
 			case "comparison":
 				clientThread.invoke(() ->
 				{
@@ -367,6 +367,10 @@ public class SpeedrunPlugin extends Plugin
 					if (run.getPhase() == Run.Phase.WAITING)
 					{
 						resetRun();
+					}
+					else
+					{
+						updateView();
 					}
 				});
 				break;
@@ -503,7 +507,7 @@ public class SpeedrunPlugin extends Plugin
 		finish = null;
 		run.reset();
 		goldSplits.clear();
-		comparison = records.getComparison(config.comparison());
+		comparison = records.getComparison(config.comparison(), config.historySize());
 		updateView();
 	}
 

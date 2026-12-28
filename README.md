@@ -12,13 +12,13 @@ The timer is in the RuneLite sidebar: click the stopwatch icon. It is also shown
 - **Next run:** enter a boss room again.
 - **Cancelled runs:** logging out, hopping worlds, losing the connection, or opening the chest before all three Moons are defeated. Dying does not stop the timer.
 
-Each split is compared with the same split of your personal best, or of your last run if you choose that in the settings: green is ahead, red is behind, and gold is your fastest segment so far. Records are saved separately for each account.
+Each split is compared with the same split of your personal best, or of your last run or the average of your last 5 runs if you choose that in the settings: green is ahead, red is behind, and gold is your fastest segment so far. Records are saved separately for each account.
 
 Times are counted in game ticks (0.6 seconds each), and the settings let you show them as ticks instead of minutes and seconds.
 
 The graph shows how the gap changes during the run. The middle line is the run you compare with: above it you are ahead, below it you are behind. The side panel also shows the time gained or lost in the previous segment, the best time still possible with your fastest segments, and the sum of best: the time of a run made only of your fastest segments.
 
-Click a split in the side panel to see how long it took in your last 5 finished runs. Higher is faster, and the dashed line is your personal best, which is always kept. The number of runs can be changed in the settings.
+Click a split in the side panel to see how long it took in your last 5 finished runs. Higher is faster, and the dashed line is your personal best, which is always kept. The number of runs can be changed in the settings, for this and for the average.
 
 When a run ends, a short animation plays over the game, with gold and confetti for a personal best, and the timer stays for 20 seconds. The settings can turn the animation off or change how long the timer stays.
 

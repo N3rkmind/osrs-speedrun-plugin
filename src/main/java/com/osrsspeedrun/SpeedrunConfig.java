@@ -16,7 +16,7 @@ public interface SpeedrunConfig extends Config
 	@ConfigItem(
 		keyName = "comparison",
 		name = "Compare with",
-		description = "The run your splits and the graph are compared with. A change applies from the next run."
+		description = "What your splits and the graph are compared with. The average uses as many of your last runs as set below. A change applies from the next run."
 	)
 	default ComparisonSource comparison()
 	{
@@ -36,8 +36,8 @@ public interface SpeedrunConfig extends Config
 	@Range(min = 2, max = Records.MAX_HISTORY)
 	@ConfigItem(
 		keyName = "historySize",
-		name = "Runs in split history",
-		description = "How many of your last finished runs to show when you click a split in the side panel."
+		name = "Runs in history",
+		description = "How many of your last finished runs to show when you click a split in the side panel, and to use for the average."
 	)
 	default int historySize()
 	{
