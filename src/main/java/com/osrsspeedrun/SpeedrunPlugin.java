@@ -117,7 +117,7 @@ public class SpeedrunPlugin extends Plugin
 	private List<GameEvent> recording;
 
 	private final Set<GameObject> statues = new HashSet<>();
-	private Finish finish;
+	private volatile Finish finish;
 	private final Set<String> goldSplits = new HashSet<>();
 	private Records records = new Records();
 
@@ -635,9 +635,12 @@ public class SpeedrunPlugin extends Plugin
 			records.getSumOfBest(order), config.timeFormat(), records.getHistory(config.historySize()), records.getPersonalBest());
 	}
 
+	/**
+	 * @return whether a run is being timed or its result is still shown
+	 */
 	boolean isTiming()
 	{
-		return view.getPhase() == Run.Phase.RUNNING;
+		return view.getPhase() == Run.Phase.RUNNING || getFinish() != null;
 	}
 
 	boolean isOverlayVisible()
@@ -655,7 +658,8 @@ public class SpeedrunPlugin extends Plugin
 	@Nullable
 	Finish getFinish()
 	{
-		return finish != null && finish.getAgeMillis() < config.finishSeconds() * 1000L ? finish : null;
+		Finish last = finish;
+		return last != null && last.getAgeMillis() < config.finishSeconds() * 1000L ? last : null;
 	}
 
 	private List<Route> getRoutes()
