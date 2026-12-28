@@ -108,47 +108,47 @@ public class EventsTest
 
 		// The first click is replaced before the player gets there.
 		interactions.click("talk", talk, 10);
-		assertNull(interactions.update(false, 2, 6, null, 11));
+		assertNull(interactions.update(Interactions.NONE, 2, 6, null, 11));
 		interactions.click("stone", stone, 11);
-		assertNull(interactions.update(false, 2, 4, null, 12));
-		assertNull(interactions.update(false, 1, 1, null, 13));
-		assertNull(interactions.update(true, 0, 1, null, 14));
+		assertNull(interactions.update(Interactions.NONE, 2, 4, null, 12));
+		assertNull(interactions.update(Interactions.NONE, 1, 1, null, 13));
+		assertNull(interactions.update(1, 0, 1, null, 14));
 
 		// The next obstacle is clicked before the XP of this one.
 		interactions.click("stone", stone, 15);
 		interactions.click("tree", tree, 15);
-		assertNull(interactions.update(true, 1, 1, null, 16));
-		assertEquals(stone, interactions.update(false, 1, 1, Skill.AGILITY, 17));
-		assertNull(interactions.update(true, 0, 1, null, 18));
-		assertEquals(tree, interactions.update(false, 0, 1, Skill.AGILITY, 20));
-		assertNull(interactions.update(false, 0, 1, null, 30));
+		assertNull(interactions.update(1, 1, 1, null, 16));
+		assertEquals(stone, interactions.update(Interactions.NONE, 1, 1, Skill.AGILITY, 17));
+		assertNull(interactions.update(1, 0, 1, null, 18));
+		assertEquals(tree, interactions.update(Interactions.NONE, 0, 1, Skill.AGILITY, 20));
+		assertNull(interactions.update(Interactions.NONE, 0, 1, null, 30));
 
 		// The jump can begin a while after the player got there.
 		interactions.click("stone", stone, 40);
-		assertNull(interactions.update(false, 0, 1, null, 42));
-		assertNull(interactions.update(false, 0, 1, null, 43));
-		assertNull(interactions.update(true, 1, 0, null, 44));
-		assertEquals(stone, interactions.update(false, 1, 0, Skill.AGILITY, 48));
+		assertNull(interactions.update(Interactions.NONE, 0, 1, null, 42));
+		assertNull(interactions.update(Interactions.NONE, 0, 1, null, 43));
+		assertNull(interactions.update(1, 1, 0, null, 44));
+		assertEquals(stone, interactions.update(Interactions.NONE, 1, 0, Skill.AGILITY, 48));
 
 		// The rope gives its XP before the swing, which goes straight on into the climb.
 		interactions.click("rope", GameEvent.interaction("Swing", "Rope"), 60);
-		assertNull(interactions.update(false, 0, 1, null, 62));
-		assertEquals("Swing Rope", interactions.update(false, 0, 1, Skill.AGILITY, 63).getName());
+		assertNull(interactions.update(Interactions.NONE, 0, 1, null, 62));
+		assertEquals("Swing Rope", interactions.update(Interactions.NONE, 0, 1, Skill.AGILITY, 63).getName());
 		interactions.click("tree", tree, 63);
-		assertNull(interactions.update(true, 5, 8, null, 64));
-		assertNull(interactions.update(true, 1, 1, null, 65));
-		assertEquals(tree, interactions.update(false, 0, 1, Skill.AGILITY, 68));
+		assertNull(interactions.update(1, 5, 8, null, 64));
+		assertNull(interactions.update(1, 1, 1, null, 65));
+		assertEquals(tree, interactions.update(Interactions.NONE, 0, 1, Skill.AGILITY, 68));
 
 		// This time the jump fails, and works after another click.
 		interactions.click("stone", stone, 70);
-		assertNull(interactions.update(true, 0, 1, null, 71));
+		assertNull(interactions.update(1, 0, 1, null, 71));
 		for (int tick = 72; tick < 85; tick++)
 		{
-			assertNull(interactions.update(false, 0, 1, null, tick));
+			assertNull(interactions.update(Interactions.NONE, 0, 1, null, tick));
 		}
 		interactions.click("stone", stone, 86);
-		assertNull(interactions.update(true, 0, 1, null, 87));
-		assertEquals(stone, interactions.update(false, 0, 1, Skill.AGILITY, 88));
+		assertNull(interactions.update(1, 0, 1, null, 87));
+		assertEquals(stone, interactions.update(Interactions.NONE, 0, 1, Skill.AGILITY, 88));
 	}
 
 	@Test
@@ -170,7 +170,7 @@ public class EventsTest
 				busy |= tick >= begins[i] && tick < gains[i];
 				xp |= tick == gains[i];
 			}
-			GameEvent event = interactions.update(busy, 1, 1, xp ? Skill.AGILITY : null, tick);
+			GameEvent event = interactions.update(busy ? 1 : Interactions.NONE, 1, 1, xp ? Skill.AGILITY : null, tick);
 			if (event != null)
 			{
 				used.add(event.getName() + " " + tick);
@@ -187,27 +187,49 @@ public class EventsTest
 	}
 
 	@Test
+	public void keepsTheLastTreeWhenTheRopeGoesStraightIntoIt()
+	{
+		GameEvent rope = GameEvent.interaction("Swing", "Rope");
+		GameEvent tree = GameEvent.interaction("Climb-down", "Tropical tree");
+		GameEvent stone = GameEvent.interaction("Jump-to", "Stepping stone");
+		Interactions interactions = new Interactions();
+		interactions.click("rope", rope, 1);
+		assertNull(interactions.update(Interactions.NONE, 0, 1, null, 3));
+		assertEquals(rope, interactions.update(Interactions.NONE, 0, 1, Skill.AGILITY, 4));
+		interactions.click("tree", tree, 4);
+		assertNull(interactions.update(3488, 5, 8, null, 5));
+		assertNull(interactions.update(3494, 1, 2, null, 6));
+		assertNull(interactions.update(3494, 1, 4, null, 7));
+		// Both clicks are for after the tree.
+		interactions.walk();
+		interactions.click("stone", stone, 8);
+		assertNull(interactions.update(3494, 1, 9, null, 9));
+		assertNull(interactions.update(3484, 1, 9, null, 10));
+		assertEquals(tree, interactions.update(Interactions.NONE, 0, 9, Skill.AGILITY, 11));
+	}
+
+	@Test
 	public void countsAnInteractionWithoutXpWhenItIsOver()
 	{
 		GameEvent door = GameEvent.interaction("Open", "Door");
 		GameEvent ladder = GameEvent.interaction("Climb-up", "Ladder");
 		Interactions interactions = new Interactions();
 		interactions.click("door", door, 10);
-		assertNull(interactions.update(false, 2, 1, null, 11));
-		assertNull(interactions.update(false, 0, 1, null, 12));
-		assertNull(interactions.update(false, 0, 1, null, 13));
+		assertNull(interactions.update(Interactions.NONE, 2, 1, null, 11));
+		assertNull(interactions.update(Interactions.NONE, 0, 1, null, 12));
+		assertNull(interactions.update(Interactions.NONE, 0, 1, null, 13));
 		// The player goes through.
-		assertEquals(door, interactions.update(false, 1, 1, null, 14));
+		assertEquals(door, interactions.update(Interactions.NONE, 1, 1, null, 14));
 
 		interactions.click("door", door, 40);
 		interactions.cancel();
-		assertNull(interactions.update(false, 0, 1, null, 43));
+		assertNull(interactions.update(Interactions.NONE, 0, 1, null, 43));
 
 		interactions.click("ladder", ladder, 50);
-		assertNull(interactions.update(true, 0, 1, null, 51));
-		assertNull(interactions.update(false, 0, 1, null, 52));
-		assertNull(interactions.update(false, 0, 1, null, 53));
-		assertEquals(ladder, interactions.update(false, 0, 1, null, 54));
+		assertNull(interactions.update(1, 0, 1, null, 51));
+		assertNull(interactions.update(Interactions.NONE, 0, 1, null, 52));
+		assertNull(interactions.update(Interactions.NONE, 0, 1, null, 53));
+		assertEquals(ladder, interactions.update(Interactions.NONE, 0, 1, null, 54));
 	}
 
 	@Test

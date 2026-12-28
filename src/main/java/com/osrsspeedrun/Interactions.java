@@ -16,6 +16,7 @@ class Interactions
 {
 	// Clicks on what was just used are impatience for this many ticks after the last one.
 	private static final int REPEAT = 10;
+	static final int NONE = -1;
 	// Some obstacles, such as a rope over a gap, begin a few tiles away.
 	private static final int REACH = 5;
 	// Moving more tiles than running in one tick means the player is being carried, by a jump for example.
@@ -33,6 +34,7 @@ class Interactions
 	private String usedTarget;
 	private int usedTick;
 	private boolean wasBusy;
+	private int lastActivity = NONE;
 	/** What the player is doing, until it counts. */
 	private GameEvent current;
 	private int quietTicks;
@@ -65,6 +67,18 @@ class Interactions
 	}
 
 	/**
+	 * Forgets the click because the player walks elsewhere. During an obstacle that is only a click ahead, and the player
+	 * may already be on the next one.
+	 */
+	void walk()
+	{
+		if (!wasBusy)
+		{
+			cancel();
+		}
+	}
+
+	/**
 	 * Forgets the click that did not become an interaction yet.
 	 */
 	void cancel()
@@ -87,23 +101,27 @@ class Interactions
 		forgetUsed();
 		current = null;
 		wasBusy = false;
+		lastActivity = NONE;
 	}
 
 	/**
 	 * Looks at the player once per game tick.
 	 *
-	 * @param animating whether the player does something other than standing and walking
+	 * @param activity the animation of what the player does other than standing and walking, or {@link #NONE}
 	 * @param moved how many tiles the player moved since the last tick
 	 * @param distance how many tiles away the target of the click is, or 0 if the player is already facing it from afar
 	 * @param gained a skill that got XP since the last tick, Agility before any other, or null
 	 * @return the interaction that counts now, or null
 	 */
 	@Nullable
-	GameEvent update(boolean animating, int moved, int distance, @Nullable Skill gained, int tick)
+	GameEvent update(int activity, int moved, int distance, @Nullable Skill gained, int tick)
 	{
-		boolean busy = animating || moved > RUN;
+		boolean busy = activity != NONE || moved > RUN;
 		// What the player was already doing belongs to an earlier click.
-		boolean began = busy && !wasBusy && distance <= REACH;
+		// Some obstacles go straight on into the next one, so there another animation is a new start.
+		boolean next = current == null && activity != NONE && activity != lastActivity;
+		boolean began = busy && (!wasBusy || next) && distance <= REACH;
+		lastActivity = activity;
 		boolean stands = !busy && moved == 0 && distance <= 1 && tick - plannedTick >= STAND;
 		wasBusy = busy;
 		quietTicks = busy || moved > 0 ? 0 : quietTicks + 1;

@@ -400,7 +400,7 @@ public class SpeedrunPlugin extends Plugin
 				click(event);
 				break;
 			case WALK:
-				interactions.cancel();
+				interactions.walk();
 				break;
 		}
 	}
@@ -447,14 +447,18 @@ public class SpeedrunPlugin extends Plugin
 		{
 			walkAnimation = walk;
 		}
-		boolean animating = player.getAnimation() != -1 || walkAnimation != -1 && walk != walkAnimation;
+		int activity = player.getAnimation();
+		if (activity == -1)
+		{
+			activity = walkAnimation != -1 && walk != walkAnimation ? walk : Interactions.NONE;
+		}
 
 		int distance = Integer.MAX_VALUE;
 		if (clickedNpc != null)
 		{
 			distance = player.getInteracting() == clickedNpc ? clickedNpc.getWorldArea().distanceTo2D(location) : distance;
 			// An attack or a spell does not need the player to come close.
-			distance = animating ? Math.min(distance, 1) : distance;
+			distance = activity != Interactions.NONE ? Math.min(distance, 1) : distance;
 		}
 		else if (clickedArea != null)
 		{
@@ -465,7 +469,7 @@ public class SpeedrunPlugin extends Plugin
 			log.debug("Player: animation {}, walk {} (usually {}), moved {}, distance {}", player.getAnimation(),
 				player.getWalkAnimation(), walkAnimation, moved, distance);
 		}
-		GameEvent event = interactions.update(animating, moved, distance, gainedSkill, client.getTickCount());
+		GameEvent event = interactions.update(activity, moved, distance, gainedSkill, client.getTickCount());
 		gainedSkill = null;
 		if (event != null)
 		{
