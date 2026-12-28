@@ -19,8 +19,6 @@ class GameEvent
 		START,
 		/** A step inside an activity, such as one of the three Moons. It has no count of its own. */
 		STEP,
-		/** An Agility obstacle passed. */
-		OBSTACLE,
 		/** A finished activity that the game counts. */
 		KILL_COUNT,
 		LAP,

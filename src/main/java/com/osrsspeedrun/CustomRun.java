@@ -26,10 +26,7 @@ class CustomRun extends Run
 		}
 	}
 
-	/**
-	 * @param age how many ticks ago the event began, if it starts the run
-	 */
-	Event update(GameEvent event, int age)
+	Event update(GameEvent event)
 	{
 		String key = event.getKey();
 		boolean lapEnd = lap && key.equals(route.getFinishEvent());
@@ -46,8 +43,9 @@ class CustomRun extends Run
 				phase = Phase.FINISHED;
 				return Event.FINISHED;
 			}
-			// Before the first split, the same start again means a new attempt. A lap that ends early missed a step.
-			if (!splits.isEmpty() && !lap)
+			// Before the first split, the same start again means a new attempt. A lap already counts from the end of the
+			// one before, so only its own end, which comes early if a step was missed, starts it over.
+			if (lap ? !lapEnd : !splits.isEmpty())
 			{
 				return Event.NONE;
 			}
@@ -57,7 +55,7 @@ class CustomRun extends Run
 		{
 			return Event.NONE;
 		}
-		start(lapEnd ? 0 : age);
+		start();
 		return Event.STARTED;
 	}
 
@@ -70,7 +68,7 @@ class CustomRun extends Run
 	{
 		if (lap)
 		{
-			start(0);
+			start();
 		}
 		return lap;
 	}
@@ -80,10 +78,9 @@ class CustomRun extends Run
 		return lap;
 	}
 
-	private void start(int age)
+	private void start()
 	{
 		reset();
-		ticks = age;
 		phase = Phase.RUNNING;
 	}
 }

@@ -21,6 +21,8 @@ class KnownEvents
 		seen = List.of();
 		saved.stream()
 			.filter(event -> event != null && event.getCategory() != null && event.getName() != null)
+			// Early versions had this event, which no longer happens.
+			.filter(event -> !event.getName().equals("Agility started"))
 			.forEach(this::add);
 	}
 

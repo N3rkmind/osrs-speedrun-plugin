@@ -17,15 +17,20 @@ public class RecordingPanelTest
 	}
 
 	@Test
-	public void keepsObstaclesInsteadOfTheClicksOnThem()
+	public void keepsOneLapAndTakesEventsBack()
 	{
-		GameEvent stone = new GameEvent(GameEvent.Category.OBSTACLE, "Stepping stone");
+		GameEvent stone = GameEvent.interaction("Jump-to", "Stepping stone");
+		GameEvent tree = GameEvent.interaction("Climb", "Tropical tree");
 		GameEvent lap = new GameEvent(GameEvent.Category.LAP, "Ape Atoll Agility lap");
-		GameEvent door = GameEvent.interaction("Open", "Door");
 		RecordingPanel panel = new RecordingPanel(null);
-		panel.show(List.of(GameEvent.interaction("Jump", "Stepping stone"), AgilityTraining.STARTED, stone, door,
-			GameEvent.interaction("Swing", "Rope"), lap));
-		assertEquals(List.of(AgilityTraining.STARTED, stone, door, lap), panel.getKept());
+		panel.show(List.of(stone, tree, lap, stone));
+		assertEquals(List.of(stone, tree, lap), panel.getKept());
+		panel.show(List.of(stone, tree));
+		assertEquals(List.of(stone, tree), panel.getKept());
+		panel.show(List.of());
+		assertEquals(List.of(), panel.getKept());
+		panel.show(List.of(tree));
+		assertEquals(List.of(tree), panel.getKept());
 	}
 
 	@Test

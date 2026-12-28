@@ -97,32 +97,17 @@ public class EventsTest
 		assertTrue(fights.hit("Hespori", 500));
 	}
 
-	private static GameEvent obstacle(String name)
-	{
-		return new GameEvent(GameEvent.Category.OBSTACLE, name);
-	}
-
 	@Test
-	public void followsAgilityObstaclesButIgnoresTheXpLoadedAtLogin()
+	public void mergesImpatientClicks()
 	{
-		AgilityTraining training = new AgilityTraining();
-		assertTrue(training.update(5000, 10).isEmpty());
-		training.clickObject("Stepping stone", 15);
-		training.clickObject("Stepping stone", 16);
-		assertEquals(List.of(AgilityTraining.STARTED, obstacle("Stepping stone")), training.update(5010, 20));
-		assertEquals(15, training.getStartTick());
-		assertTrue(training.update(5010, 21).isEmpty());
-		training.clickObject("Tropical tree", 25);
-		assertEquals(List.of(obstacle("Tropical tree")), training.update(5020, 30));
-		assertTrue(training.isTraining(130));
-		assertFalse(training.isTraining(131));
-		assertEquals(List.of(AgilityTraining.STARTED, obstacle("Obstacle")), training.update(5030, 200));
-		assertEquals(200, training.getStartTick());
-
-		training.reset();
-		assertTrue(training.update(6000, 210).isEmpty());
-		training.resume(6000, 220);
-		assertEquals(List.of(obstacle("Obstacle")), training.update(6010, 230));
+		Clicks clicks = new Clicks();
+		assertTrue(clicks.click("Leap Gap 1", 10));
+		assertFalse(clicks.click("Leap Gap 1", 18));
+		assertFalse(clicks.click("Leap Gap 1", 26));
+		assertTrue(clicks.click("Leap Gap 2", 27));
+		assertTrue(clicks.click("Leap Gap 2", 60));
+		clicks.reset();
+		assertTrue(clicks.click("Leap Gap 2", 61));
 	}
 
 	@Test

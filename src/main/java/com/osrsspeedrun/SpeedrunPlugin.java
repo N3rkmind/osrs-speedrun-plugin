@@ -28,7 +28,6 @@ import net.runelite.api.GameObject;
 import net.runelite.api.GameState;
 import net.runelite.api.MenuAction;
 import net.runelite.api.NPC;
-import net.runelite.api.Skill;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.ActorDeath;
 import net.runelite.api.events.ChatMessage;
@@ -38,7 +37,6 @@ import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.HitsplatApplied;
 import net.runelite.api.events.MenuOptionClicked;
-import net.runelite.api.events.StatChanged;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
@@ -77,6 +75,8 @@ public class SpeedrunPlugin extends Plugin
 
 	// A recording left on by mistake stops growing here.
 	private static final int MAX_RECORDING = 200;
+	// A lap without a click for this many ticks is over.
+	private static final int LAP_BREAK = 100;
 
 	// How close to an entry statue, in tiles, counts as being in its boss room.
 	private static final int BOSS_ROOM_RADIUS = 12;
@@ -116,7 +116,8 @@ public class SpeedrunPlugin extends Plugin
 	private final MoonEvents moonEvents = new MoonEvents();
 	private final BossFights bossFights = new BossFights();
 
-	private final AgilityTraining agilityTraining = new AgilityTraining();
+	private final Clicks clicks = new Clicks();
+	private int lastClickTick;
 	private final List<GameEvent> tickEvents = new ArrayList<>();
 
 	private final MoonsRun moonsRun = new MoonsRun();
@@ -163,15 +164,7 @@ public class SpeedrunPlugin extends Plugin
 			.panel(panel)
 			.build();
 		clientToolbar.addNavigation(navButton);
-		clientThread.invoke(() ->
-		{
-			if (client.getGameState() == GameState.LOGGED_IN)
-			{
-				// The plugin was just turned on, maybe in the middle of a lap.
-				agilityTraining.resume(client.getSkillExperience(Skill.AGILITY), client.getTickCount());
-			}
-			loadRoutes();
-		});
+		clientThread.invoke(this::loadRoutes);
 	}
 
 	@Override
@@ -207,7 +200,7 @@ public class SpeedrunPlugin extends Plugin
 	{
 		moonEvents.reset();
 		bossFights.reset();
-		agilityTraining.reset();
+		clicks.reset();
 		tickEvents.clear();
 	}
 
@@ -267,12 +260,10 @@ public class SpeedrunPlugin extends Plugin
 
 	private void update(CustomRun customRun, List<GameEvent> events)
 	{
-		int tick = client.getTickCount();
 		customRun.tick();
 		for (GameEvent event : events)
 		{
-			int age = event.equals(AgilityTraining.STARTED) ? tick - agilityTraining.getStartTick() : 0;
-			Run.Event result = customRun.update(event, age);
+			Run.Event result = customRun.update(event);
 			handle(result);
 			if (result == Run.Event.FINISHED && customRun.startNextLap())
 			{
@@ -281,7 +272,7 @@ public class SpeedrunPlugin extends Plugin
 				chooseComparison();
 			}
 		}
-		if (customRun.isLap() && customRun.getPhase() == Run.Phase.RUNNING && !agilityTraining.isTraining(tick))
+		if (customRun.isLap() && customRun.getPhase() == Run.Phase.RUNNING && client.getTickCount() - lastClickTick > LAP_BREAK)
 		{
 			// The player left the course.
 			customRun.reset();
@@ -337,18 +328,8 @@ public class SpeedrunPlugin extends Plugin
 	}
 
 	@Subscribe
-	public void onStatChanged(StatChanged event)
-	{
-		if (event.getSkill() == Skill.AGILITY)
-		{
-			agilityTraining.update(event.getXp(), client.getTickCount()).forEach(this::showEvent);
-		}
-	}
-
-	@Subscribe
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
-		String target = Text.removeTags(event.getMenuTarget()).trim();
 		switch (event.getMenuAction())
 		{
 			case GAME_OBJECT_FIRST_OPTION:
@@ -356,9 +337,6 @@ public class SpeedrunPlugin extends Plugin
 			case GAME_OBJECT_THIRD_OPTION:
 			case GAME_OBJECT_FOURTH_OPTION:
 			case GAME_OBJECT_FIFTH_OPTION:
-				agilityTraining.clickObject(target, client.getTickCount());
-				showEvent(GameEvent.interaction(event.getMenuOption(), target));
-				break;
 			case WIDGET_TARGET_ON_GAME_OBJECT:
 			case NPC_FIRST_OPTION:
 			case NPC_SECOND_OPTION:
@@ -371,8 +349,19 @@ public class SpeedrunPlugin extends Plugin
 			case GROUND_ITEM_THIRD_OPTION:
 			case GROUND_ITEM_FOURTH_OPTION:
 			case GROUND_ITEM_FIFTH_OPTION:
-				showEvent(GameEvent.interaction(event.getMenuOption(), target));
+				click(event);
 				break;
+		}
+	}
+
+	private void click(MenuOptionClicked event)
+	{
+		lastClickTick = client.getTickCount();
+		String target = Text.removeTags(event.getMenuTarget()).trim();
+		String place = event.getId() + ":" + event.getParam0() + ":" + event.getParam1();
+		if (clicks.click(event.getMenuOption() + target + place, lastClickTick))
+		{
+			showEvent(GameEvent.interaction(event.getMenuOption(), target));
 		}
 	}
 
@@ -506,7 +495,6 @@ public class SpeedrunPlugin extends Plugin
 				return config.startColor();
 			case INTERACTION:
 			case STEP:
-			case OBSTACLE:
 				return config.stepColor();
 			case KILL_COUNT:
 				return config.killCountColor();
@@ -527,8 +515,6 @@ public class SpeedrunPlugin extends Plugin
 				return config.showStarts();
 			case STEP:
 				return config.showSteps();
-			case OBSTACLE:
-				return config.showObstacles();
 			case KILL_COUNT:
 				return config.showKillCounts();
 			case LAP:
@@ -696,19 +682,26 @@ public class SpeedrunPlugin extends Plugin
 
 	private void addToRecording(GameEvent event)
 	{
-		// Impatient clicks on the same thing are one event.
-		boolean repeated = event.getCategory() == GameEvent.Category.INTERACTION
-			&& recording != null && !recording.isEmpty() && recording.get(recording.size() - 1).equals(event);
-		if (recording != null && recording.size() < MAX_RECORDING && !repeated)
+		if (recording != null && recording.size() < MAX_RECORDING)
 		{
 			recording.add(event);
+		}
+	}
+
+	private void undoRecording()
+	{
+		if (recording != null && !recording.isEmpty())
+		{
+			recording.remove(recording.size() - 1);
+			// The same click counts again right away.
+			clicks.reset();
 		}
 	}
 
 	private void setRecording(boolean on)
 	{
 		recording = on ? new ArrayList<>() : null;
-		agilityTraining.expectStart();
+		clicks.reset();
 		resetRun();
 	}
 
@@ -872,7 +865,7 @@ public class SpeedrunPlugin extends Plugin
 	 */
 	boolean isTiming()
 	{
-		return view.getPhase() == Run.Phase.RUNNING || view.getRecording() != null && !view.getRecording().isEmpty() || getFinish() != null;
+		return view.getPhase() == Run.Phase.RUNNING || view.getRecording() != null || getFinish() != null;
 	}
 
 	boolean isOverlayVisible()
@@ -986,7 +979,11 @@ public class SpeedrunPlugin extends Plugin
 		@Override
 		public void setRecording(boolean on)
 		{
-			clientThread.invoke(() -> SpeedrunPlugin.this.setRecording(on));
+			clientThread.invoke(() ->
+			{
+				SpeedrunPlugin.this.setRecording(on);
+				updateView();
+			});
 		}
 
 		@Override
@@ -1001,6 +998,16 @@ public class SpeedrunPlugin extends Plugin
 			clientThread.invoke(() ->
 			{
 				SpeedrunPlugin.this.addToRecording(event);
+				updateView();
+			});
+		}
+
+		@Override
+		public void undoRecording()
+		{
+			clientThread.invoke(() ->
+			{
+				SpeedrunPlugin.this.undoRecording();
 				updateView();
 			});
 		}

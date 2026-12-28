@@ -268,7 +268,7 @@ public interface SpeedrunConfig extends Config
 	@ConfigItem(
 		keyName = "showStarts",
 		name = "Starts",
-		description = "Something begins, such as entering a Moon's room, your first hit on a boss or your first Agility XP.",
+		description = "Something begins, such as entering a Moon's room or your first hit on a boss.",
 		position = 11,
 		section = EVENTS
 	)
@@ -311,18 +311,6 @@ public interface SpeedrunConfig extends Config
 	default Color stepColor()
 	{
 		return new Color(0x7FD4FF);
-	}
-
-	@ConfigItem(
-		keyName = "showObstacles",
-		name = "Agility obstacles",
-		description = "Each Agility obstacle you pass, in the color of the steps. They can be splits even when this is off.",
-		position = 14,
-		section = EVENTS
-	)
-	default boolean showObstacles()
-	{
-		return false;
 	}
 
 	@ConfigItem(

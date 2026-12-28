@@ -47,9 +47,11 @@ To cancel a run by hand, click **Stop run** in the side panel.
 
 Click the **New speedrun** tile in the side panel and do your run once. Every event below appears in a list as it happens. Give the run a name, keep the events you want and click **Save**. To make one without playing, click **+ Add an event** and choose among the Moons of Peril events and those you have seen before. The first event starts the timer, the last one ends it, and those between are splits, in that order.
 
-For an Agility course, click **New speedrun** at its first obstacle and do one lap: each obstacle becomes a split. The timer starts when you click the first obstacle, and the end of a lap starts the next one. A lap that misses an obstacle is not saved, and a minute without Agility XP cancels it.
+Clicks on objects, characters and items on the ground are events too, and count at the click. Repeated clicks on the same thing are one event. They are only listed while making a speedrun. Walking, the inventory and the other menus are left out.
 
-Clicks on objects, characters and items on the ground are events too, and count at the click. They are only listed while making a speedrun. Walking, the inventory and the other menus are left out.
+For an Agility course, click **New speedrun** before its first obstacle and do one lap. The click on the first obstacle starts the timer, the click on each next one is a split, and the end of the lap stops it and starts the next lap. A lap that misses an obstacle is not saved, and a minute without a click cancels it.
+
+**Undo last** takes the last event off the list, and **Reset** empties it so that you can begin again.
 
 **Remove last time** takes back a time that is wrong.
 
@@ -61,9 +63,8 @@ Your speedruns are shared by your accounts, and each account has its own records
 
 Short messages rise under the timer, like XP drops. Click the gear in the side panel, then **All settings**, to turn them all off with **Show event messages**, or to choose the color of each kind or turn it off. Hidden events still count for your splits.
 
-- **Starts** (orange): entering a Moon's room, your first hit on a boss, or your first Agility obstacle after a break of a minute. Bosses are recognized by the game's boss health bar.
+- **Starts** (orange): entering a Moon's room or your first hit on a boss. Bosses are recognized by the game's boss health bar.
 - **Steps** (blue): part of an activity, such as one Moon defeated.
-- **Agility obstacles** (blue, off at first): each obstacle that gives XP, named after the object you clicked.
 - **Kill counts** (gold): a boss or activity whose count went up. The Moons of Peril count when you open the Lunar Chest.
 - **Agility laps** (green).
 - **Collection log** (purple): needs the game's own chat notification for new additions to be turned on.
@@ -72,4 +73,4 @@ Short messages rise under the timer, like XP drops. Click the gear in the side p
 
 Run the test client with `./gradlew run`, and the unit tests with `./gradlew test`.
 
-While the test client is open, `./gradlew reload` compiles the plugin and swaps it in without closing the client or logging out. The swap waits for the end of a run being timed. This tool is only in the test sources.
+While the test client is open, `./gradlew reload` compiles the plugin and swaps it in without closing the client or logging out. The swap waits for the end of a run being timed or a speedrun being made. This tool is only in the test sources.

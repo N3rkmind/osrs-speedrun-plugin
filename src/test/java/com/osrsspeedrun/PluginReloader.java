@@ -3,6 +3,7 @@ package com.osrsspeedrun;
 import com.google.inject.Injector;
 import java.io.IOException;
 import java.lang.invoke.MethodHandles;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,6 +23,8 @@ import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.events.ExternalPluginsChanged;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginManager;
+import net.runelite.client.ui.ClientToolbar;
+import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.util.ReflectUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -109,15 +112,32 @@ class PluginReloader
 				return true;
 			}
 			pluginManager.loadDefaultPluginConfiguration(loaded);
+			boolean wasOpen = false;
+			boolean wasEnabled = old.stream().anyMatch(pluginManager::isPluginEnabled);
 			for (Plugin plugin : old)
 			{
+				NavigationButton button = getNavButton(plugin);
+				wasOpen |= button != null && button.getPanel().isShowing();
 				pluginManager.stopPlugin(plugin);
 				// Two versions share a name, so RuneLite would see a conflict and turn the plugin off.
 				pluginManager.remove(plugin);
 			}
 			for (Plugin plugin : loaded)
 			{
-				pluginManager.startPlugin(plugin);
+				if (!pluginManager.startPlugin(plugin))
+				{
+					log.warn("The new version is loaded but turned off in the plugin list");
+				}
+				else if (wasOpen)
+				{
+					injector.getInstance(ClientToolbar.class).openPanel(getNavButton(plugin));
+				}
+			}
+			if (wasEnabled)
+			{
+				// RuneLite was seen turning the plugin off after a swap, which would keep the next version from starting.
+				List<Plugin> started = loaded;
+				SwingUtilities.invokeLater(() -> started.forEach(plugin -> pluginManager.setPluginEnabled(plugin, true)));
 			}
 			log.info("Plugin reloaded");
 		}
@@ -148,6 +168,13 @@ class PluginReloader
 				log.error("Could not restart the old version", e);
 			}
 		}
+	}
+
+	private static NavigationButton getNavButton(Plugin plugin) throws ReflectiveOperationException
+	{
+		Field field = plugin.getClass().getDeclaredField("navButton");
+		field.setAccessible(true);
+		return (NavigationButton) field.get(plugin);
 	}
 
 	private static boolean isTiming(Plugin plugin)

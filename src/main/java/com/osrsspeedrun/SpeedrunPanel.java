@@ -43,6 +43,7 @@ class SpeedrunPanel extends PluginPanel
 		/** Takes back the last finished run of the selected route. */
 		void removeLastRun();
 
+		/** Starts the making of a new route from nothing, or ends it. */
 		void setRecording(boolean on);
 
 		/** The events that happened before, outside of the Moons of Peril. */
@@ -50,6 +51,9 @@ class SpeedrunPanel extends PluginPanel
 
 		/** Adds an event to the recording as if it had just happened. */
 		void addToRecording(GameEvent event);
+
+		/** Takes the last event of the recording back. */
+		void undoRecording();
 
 		/** Saves a new route made of these events, the first of which starts the timer. */
 		void save(String name, List<GameEvent> events);
@@ -260,7 +264,7 @@ class SpeedrunPanel extends PluginPanel
 			case FINISHED:
 				return "Finished. Same start to go again";
 			default:
-				return "Starts at: " + (view.getRoute().isLap() ? "first obstacle, or end of a lap" : view.getRoute().getStartName());
+				return "Starts at: " + (view.getRoute().isLap() ? view.getRoute().getStartName() + ", or end of a lap" : view.getRoute().getStartName());
 		}
 	}
 }

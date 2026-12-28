@@ -14,10 +14,7 @@ class TickEvents
 	 */
 	static List<GameEvent> arrange(List<GameEvent> events)
 	{
-		boolean lapEnded = events.stream().anyMatch(event -> event.getCategory() == GameEvent.Category.LAP);
 		return events.stream()
-			// The last obstacle ends the lap, which would be the same split twice.
-			.filter(event -> !lapEnded || event.getCategory() != GameEvent.Category.OBSTACLE)
 			.sorted(Comparator.comparing(GameEvent::getCategory))
 			.collect(Collectors.toList());
 	}

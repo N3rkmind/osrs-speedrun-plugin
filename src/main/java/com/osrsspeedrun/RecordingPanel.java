@@ -2,6 +2,7 @@ package com.osrsspeedrun;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.GridLayout;
 import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +27,8 @@ class RecordingPanel extends JPanel
 	private final JTextField name = new JTextField();
 	private final JPanel list = new JPanel(new DynamicGridLayout(0, 1, 0, 2));
 	private final JButton add = Stone.button("+ Add an event", this::openMenu);
+	private final JButton undo = Stone.button("Undo last", this::undo);
+	private final JButton restart = Stone.redButton("Reset", this::restart);
 	private final JButton save = Stone.button("Save", this::save);
 	/** Says what is still needed before the route can be saved. */
 	private final JTextArea missing = createText("", SplitsPainter.GOLD);
@@ -45,7 +48,7 @@ class RecordingPanel extends JPanel
 		JPanel header = new JPanel(new BorderLayout(0, 8));
 		header.setOpaque(false);
 		header.add(new PageHeader("New speedrun", () -> controller.setRecording(false)), BorderLayout.NORTH);
-		header.add(createText("Do your run once, or add its events yourself. For a course, begin at its first obstacle and do one lap.",
+		header.add(createText("Do your run once, or add its events yourself. What you click is listed too. For a course, begin at its first obstacle and do one lap.",
 			Stone.DIMMED), BorderLayout.CENTER);
 		add(header, BorderLayout.NORTH);
 
@@ -54,12 +57,18 @@ class RecordingPanel extends JPanel
 		JPanel top = new JPanel(new BorderLayout(0, 6));
 		top.setOpaque(false);
 		top.add(list, BorderLayout.NORTH);
-		JPanel addRow = new JPanel(new BorderLayout());
+		JPanel addRow = new JPanel(new BorderLayout(0, 6));
 		addRow.setOpaque(false);
 		addRow.add(add, BorderLayout.NORTH);
+		JPanel fixRow = new JPanel(new GridLayout(1, 2, 6, 0));
+		fixRow.setOpaque(false);
+		undo.setToolTipText("Takes the last event off the list.");
+		restart.setToolTipText("Empties the list and keeps recording. The name stays.");
+		fixRow.add(undo);
+		fixRow.add(restart);
+		addRow.add(fixRow, BorderLayout.SOUTH);
 		top.add(addRow, BorderLayout.CENTER);
 		add(top, BorderLayout.CENTER);
-
 
 		JLabel nameLabel = new JLabel("Name");
 		nameLabel.setFont(FontManager.getRunescapeFont());
@@ -103,6 +112,17 @@ class RecordingPanel extends JPanel
 		controller.save(name.getText().trim(), getKept());
 	}
 
+	private void undo()
+	{
+		controller.undoRecording();
+	}
+
+	private void restart()
+	{
+		picked.clear();
+		controller.setRecording(true);
+	}
+
 	private JPopupMenu createMenu()
 	{
 		JPopupMenu menu = new JPopupMenu();
@@ -141,13 +161,27 @@ class RecordingPanel extends JPanel
 	}
 
 	/**
-	 * Adds the events that happened since the last call.
+	 * Adds the events that happened since the last call, and removes those that were taken back.
 	 */
 	void show(List<GameEvent> recording)
 	{
+		int same = 0;
+		while (same < events.size() && same < recording.size() && events.get(same).equals(recording.get(same)))
+		{
+			same++;
+		}
+		while (events.size() > same)
+		{
+			events.remove(events.size() - 1);
+			list.remove(boxes.remove(boxes.size() - 1));
+			revalidate();
+			repaint();
+		}
+		undo.setEnabled(!recording.isEmpty());
+		restart.setEnabled(!recording.isEmpty());
+
 		for (GameEvent event : recording.subList(events.size(), recording.size()))
 		{
-			dropClickBefore(event);
 			JCheckBox box = new JCheckBox(event.getName(), picked.remove(event) || isUsuallyKept(event));
 			box.setToolTipText(event.getLabel());
 			box.setFont(FontManager.getRunescapeFont());
@@ -160,7 +194,7 @@ class RecordingPanel extends JPanel
 			list.add(box);
 			revalidate();
 			// Once it has its place, so that the newest event is in view.
-			SwingUtilities.invokeLater(() -> add.scrollRectToVisible(new Rectangle(add.getSize())));
+			SwingUtilities.invokeLater(() -> undo.scrollRectToVisible(new Rectangle(undo.getSize())));
 		}
 		nameEvents();
 
@@ -210,22 +244,6 @@ class RecordingPanel extends JPanel
 		return name.isEmpty() ? "Give it a name to save it." : "";
 	}
 
-	/**
-	 * Takes the click on an Agility obstacle off the list once it is passed, which is an event of its own.
-	 */
-	private void dropClickBefore(GameEvent event)
-	{
-		int last = events.size() - 1;
-		boolean agility = event.equals(AgilityTraining.STARTED)
-			|| event.getCategory() == GameEvent.Category.OBSTACLE
-			|| event.getCategory() == GameEvent.Category.LAP;
-		if (agility && last >= 0 && events.get(last).getCategory() == GameEvent.Category.INTERACTION)
-		{
-			boxes.get(last).setSelected(false);
-			list.remove(boxes.get(last));
-		}
-	}
-
 	private void suggestName(GameEvent event)
 	{
 		if (name.getText().isEmpty()
@@ -237,8 +255,14 @@ class RecordingPanel extends JPanel
 
 	private boolean isUsuallyKept(GameEvent event)
 	{
+		List<GameEvent> kept = getKept();
+		if (kept.size() > 1 && kept.get(kept.size() - 1).getCategory() == GameEvent.Category.LAP)
+		{
+			// The lap is complete, and the player may still be running.
+			return false;
+		}
 		// Most runs need one start only, and nobody can plan on what drops.
-		return getKept().isEmpty()
+		return kept.isEmpty()
 			|| event.getCategory() != GameEvent.Category.START && event.getCategory() != GameEvent.Category.COLLECTION_LOG
 			&& !event.getName().startsWith("Take ");
 	}

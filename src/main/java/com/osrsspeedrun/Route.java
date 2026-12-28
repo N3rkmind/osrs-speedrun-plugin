@@ -49,7 +49,7 @@ class Route
 		String finish = getFinishEvent();
 		return isCustom()
 			&& finish.startsWith(GameEvent.Category.LAP + ":")
-			&& (startEvent.equals(finish) || startEvent.equals(AgilityTraining.STARTED.getKey()))
+			&& (startEvent.equals(finish) || startEvent.startsWith(GameEvent.Category.INTERACTION + ":"))
 			&& steps.stream().map(Step::getEvent).allMatch(event -> event.equals(finish) || !event.startsWith(GameEvent.Category.LAP + ":"));
 	}
 
