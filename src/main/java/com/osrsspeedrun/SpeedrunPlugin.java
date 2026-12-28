@@ -452,9 +452,10 @@ public class SpeedrunPlugin extends Plugin
 
 	private void updateView()
 	{
+		DeltaGraph graph = DeltaGraph.build(run, comparison, goldSplits);
 		view = new SplitsView(run.getPhase(), run.getTicks(), System.nanoTime(),
-			SplitRows.build(run, comparison, goldSplits), getTimerColor(), getPersonalBestText(),
-			DeltaGraph.build(run, comparison, goldSplits), SplitRows.previousSegment(run, comparison),
+			SplitRows.build(run, comparison, goldSplits), getTimerColor(graph), getPersonalBestText(),
+			graph, SplitRows.previousSegment(run, comparison),
 			records.getBestPossibleTime(run.getSplits(), run.getTicks(), SplitRows.remaining(run, comparison)));
 	}
 
@@ -463,18 +464,13 @@ public class SpeedrunPlugin extends Plugin
 		return config.showOverlay() && (run.getPhase() == MoonsRun.Phase.RUNNING || !statues.isEmpty());
 	}
 
-	private Color getTimerColor()
+	private Color getTimerColor(DeltaGraph graph)
 	{
 		if (run.getPhase() == MoonsRun.Phase.WAITING)
 		{
 			return Color.WHITE;
 		}
-		int position = Math.min(run.getSplits().size(), Step.values().length - 1);
-		if (position >= comparison.size())
-		{
-			return SplitsPainter.AHEAD;
-		}
-		return run.getTicks() <= comparison.get(position).getTicks() ? SplitsPainter.AHEAD : SplitsPainter.BEHIND;
+		return graph.getLatestDelta() <= 0 ? SplitsPainter.AHEAD : SplitsPainter.BEHIND;
 	}
 
 	private String getPersonalBestText()

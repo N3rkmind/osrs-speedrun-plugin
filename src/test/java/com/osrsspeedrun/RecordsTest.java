@@ -112,6 +112,7 @@ public class RecordsTest
 
 		DeltaGraph losingTime = DeltaGraph.build(runAt(230, 80), comparison, EnumSet.noneOf(Step.class));
 		assertEquals(new DeltaGraph.Point(230, 30, false, true), losingTime.getPoints().get(1));
+		assertEquals(30, losingTime.getLatestDelta());
 
 		assertFalse(DeltaGraph.build(runAt(10, 80), List.of(), EnumSet.noneOf(Step.class)).isAvailable());
 	}

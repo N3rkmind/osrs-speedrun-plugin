@@ -39,6 +39,14 @@ class DeltaGraph
 		return maxTicks > 0;
 	}
 
+	/**
+	 * @return the gap now, or at the end of a finished run
+	 */
+	int getLatestDelta()
+	{
+		return points.isEmpty() ? 0 : points.get(points.size() - 1).getDelta();
+	}
+
 	static DeltaGraph build(MoonsRun run, List<Split> comparison, Set<Step> goldSplits)
 	{
 		if (comparison.isEmpty())
