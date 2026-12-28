@@ -131,6 +131,9 @@ public class RecordsTest
 		records.addSegment(best, 1);
 		records.addSegment(best, 2);
 		assertEquals(Integer.valueOf(260), records.getBestPossibleTime(run.getSplits(), 150, remaining));
+		assertNull(records.getSumOfBest(List.of(Step.ECLIPSE, Step.BLUE, Step.BLOOD)));
+		records.addSegment(best, 0);
+		assertEquals(Integer.valueOf(250), records.getSumOfBest(List.of(Step.ECLIPSE, Step.BLUE, Step.BLOOD)));
 		assertEquals(Integer.valueOf(280), records.getBestPossibleTime(run.getSplits(), 200, remaining));
 	}
 

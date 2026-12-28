@@ -13,7 +13,7 @@ import net.runelite.api.Constants;
 class SplitsView
 {
 	static final SplitsView EMPTY = new SplitsView(Route.MOONS, List.of(Route.MOONS), null, Run.Phase.WAITING, 0, 0, List.of(), Color.WHITE, "-",
-		DeltaGraph.EMPTY, null, null, TimeFormat.TIME, List.of(), List.of());
+		DeltaGraph.EMPTY, null, null, null, TimeFormat.TIME, List.of(), List.of());
 
 	Route route;
 	/** Every route that can be chosen. */
@@ -34,6 +34,9 @@ class SplitsView
 	/** In ticks. */
 	@Nullable
 	Integer bestPossibleTime;
+	/** The time of a run made of the fastest segments, in ticks. */
+	@Nullable
+	Integer sumOfBest;
 	TimeFormat format;
 	/** The last finished runs, oldest first. */
 	List<List<Split>> history;

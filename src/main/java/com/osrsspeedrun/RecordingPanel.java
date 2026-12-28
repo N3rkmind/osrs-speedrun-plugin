@@ -9,6 +9,7 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.DynamicGridLayout;
@@ -33,8 +34,13 @@ class RecordingPanel extends JPanel
 		this.controller = controller;
 		setOpaque(false);
 
-		JLabel help = new JLabel("<html>Do your run once. Each event appears below. Keep the ones you want: "
-			+ "the first starts the timer, and the others are your splits, in this order.</html>");
+		JTextArea help = new JTextArea("Do your run once. Each event appears below. Keep the ones you want: "
+			+ "the first starts the timer, and the others are your splits, in this order.");
+		help.setLineWrap(true);
+		help.setWrapStyleWord(true);
+		help.setEditable(false);
+		help.setFocusable(false);
+		help.setOpaque(false);
 		help.setFont(FontManager.getRunescapeSmallFont());
 		help.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
 
@@ -52,7 +58,11 @@ class RecordingPanel extends JPanel
 		add(header, BorderLayout.NORTH);
 
 		list.setOpaque(false);
-		add(list, BorderLayout.CENTER);
+		// At the top, so that a short list does not stretch.
+		JPanel top = new JPanel(new BorderLayout());
+		top.setOpaque(false);
+		top.add(list, BorderLayout.NORTH);
+		add(top, BorderLayout.CENTER);
 
 		save.setFocusable(false);
 		save.addActionListener(e -> controller.save(name.getText().trim(), getKept()));

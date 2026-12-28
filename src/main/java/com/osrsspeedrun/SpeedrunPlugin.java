@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 import javax.inject.Inject;
 import lombok.Getter;
@@ -590,11 +591,13 @@ public class SpeedrunPlugin extends Plugin
 	private void updateView()
 	{
 		DeltaGraph graph = DeltaGraph.build(run, comparison, goldSplits);
+		List<SplitRow> rows = SplitRows.build(run, route, comparison, goldSplits, config.timeFormat());
+		List<Step> order = rows.stream().map(SplitRow::getStep).collect(Collectors.toList());
 		view = new SplitsView(route, getRoutes(), recording == null ? null : List.copyOf(recording), run.getPhase(), run.getTicks(), System.nanoTime(),
-			SplitRows.build(run, route, comparison, goldSplits, config.timeFormat()), getTimerColor(graph), getPersonalBestText(),
+			rows, getTimerColor(graph), getPersonalBestText(),
 			graph, SplitRows.previousSegment(run, comparison),
 			records.getBestPossibleTime(run.getSplits(), run.getTicks(), SplitRows.remaining(run, route, comparison)),
-			config.timeFormat(), records.getHistory(config.historySize()), records.getPersonalBest());
+			records.getSumOfBest(order), config.timeFormat(), records.getHistory(config.historySize()), records.getPersonalBest());
 	}
 
 	boolean isOverlayVisible()

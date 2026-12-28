@@ -13,26 +13,6 @@ public interface SpeedrunConfig extends Config
 	String GROUP = "osrs-speedrun-splits";
 
 	@ConfigItem(
-		keyName = "showOverlay",
-		name = "Timer in the game",
-		description = "Also show the timer over the game, during a run and near the boss rooms. The side panel always shows it."
-	)
-	default boolean showOverlay()
-	{
-		return true;
-	}
-
-	@ConfigItem(
-		keyName = "showGraph",
-		name = "Graph in the game",
-		description = "Also show the graph under the timer over the game. The side panel always shows it."
-	)
-	default boolean showGraph()
-	{
-		return true;
-	}
-
-	@ConfigItem(
 		keyName = "comparison",
 		name = "Compare with",
 		description = "The run your splits and the graph are compared with. A change applies from the next run."
@@ -74,9 +54,124 @@ public interface SpeedrunConfig extends Config
 	}
 
 	@ConfigSection(
+		name = "Timer in the game",
+		description = "What the timer over the game shows. The side panel always shows everything.",
+		position = 5
+	)
+	String OVERLAY = "overlay";
+
+	@ConfigItem(
+		keyName = "showOverlay",
+		name = "Show timer in the game",
+		description = "Show the timer over the game, during a run and near the boss rooms.",
+		position = 5,
+		section = OVERLAY
+	)
+	default boolean showOverlay()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "showTitle",
+		name = "Title",
+		description = "The name of the speedrun.",
+		position = 6,
+		section = OVERLAY
+	)
+	default boolean showTitle()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "showSplits",
+		name = "Splits",
+		description = "The list of splits with their times.",
+		position = 7,
+		section = OVERLAY
+	)
+	default boolean showSplits()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "showTimer",
+		name = "Time",
+		description = "The time of the current run.",
+		position = 8,
+		section = OVERLAY
+	)
+	default boolean showTimer()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "showPersonalBest",
+		name = "Personal best",
+		description = "The time of your best run.",
+		position = 9,
+		section = OVERLAY
+	)
+	default boolean showPersonalBest()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "showGraph",
+		name = "Graph",
+		description = "How far ahead or behind you are during the run.",
+		position = 10,
+		section = OVERLAY
+	)
+	default boolean showGraph()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "showPreviousSegment",
+		name = "Previous segment",
+		description = "The time gained or lost in the last finished split.",
+		position = 11,
+		section = OVERLAY
+	)
+	default boolean showPreviousSegment()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "showBestPossibleTime",
+		name = "Best possible time",
+		description = "The time you get if every split left is your fastest.",
+		position = 12,
+		section = OVERLAY
+	)
+	default boolean showBestPossibleTime()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "showSumOfBest",
+		name = "Sum of best",
+		description = "The time of a run made of your fastest splits.",
+		position = 13,
+		section = OVERLAY
+	)
+	default boolean showSumOfBest()
+	{
+		return true;
+	}
+
+	@ConfigSection(
 		name = "Event messages",
 		description = "Short messages that rise on the screen, like XP drops",
-		position = 10
+		position = 20
 	)
 	String EVENTS = "events";
 

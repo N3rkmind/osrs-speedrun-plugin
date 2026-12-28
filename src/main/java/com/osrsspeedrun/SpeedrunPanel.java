@@ -9,7 +9,9 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import javax.annotation.Nullable;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.DefaultListCellRenderer;
@@ -240,6 +242,8 @@ class SpeedrunPanel extends PluginPanel
 
 	private static class TimerView extends JComponent
 	{
+		private static final Set<Section> SECTIONS = EnumSet.allOf(Section.class);
+
 		private SplitsView shown = SplitsView.EMPTY;
 
 		// The step whose last runs are shown, or null.
@@ -291,19 +295,15 @@ class SpeedrunPanel extends PluginPanel
 		public Dimension getPreferredSize()
 		{
 			int history = selected == null ? HistoryPainter.HINT_HEIGHT : HistoryPainter.HEIGHT;
-			return new Dimension(0, SplitsPainter.height(shown) + GraphPainter.HEIGHT + SplitsPainter.DETAILS_HEIGHT + history);
+			return new Dimension(0, SplitsPainter.height(shown, SECTIONS) + history);
 		}
 
 		@Override
 		protected void paintComponent(Graphics graphics)
 		{
 			Graphics2D copy = (Graphics2D) graphics.create();
-			SplitsPainter.paint(copy, shown, getWidth());
-			copy.translate(0, SplitsPainter.height(shown));
-			GraphPainter.paint(copy, shown.getGraph(), getWidth());
-			copy.translate(0, GraphPainter.HEIGHT);
-			SplitsPainter.paintDetails(copy, shown, getWidth());
-			copy.translate(0, SplitsPainter.DETAILS_HEIGHT);
+			SplitsPainter.paint(copy, shown, getWidth(), SECTIONS);
+			copy.translate(0, SplitsPainter.height(shown, SECTIONS));
 			if (selected == null)
 			{
 				HistoryPainter.paintHint(copy, getWidth());

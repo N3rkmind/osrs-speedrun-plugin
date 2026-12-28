@@ -91,6 +91,15 @@ class Records
 		return time;
 	}
 
+	/**
+	 * The time of a run made of the fastest segments in this order, or null if one of them has none yet.
+	 */
+	@Nullable
+	Integer getSumOfBest(List<Step> order)
+	{
+		return getBestPossibleTime(List.of(), 0, order);
+	}
+
 	private static String segmentKey(int position, String step)
 	{
 		// Only the first segment has no travel from another room, so each position has its own record.

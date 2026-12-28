@@ -4,6 +4,7 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
+import java.util.Set;
 import javax.annotation.Nullable;
 import lombok.experimental.UtilityClass;
 import net.runelite.client.ui.FontManager;
@@ -28,15 +29,33 @@ class SplitsPainter
 	private static final int ROW_HEIGHT = 21;
 	private static final int FOOTER_HEIGHT = 44;
 	private static final int TIME_WIDTH = 54;
-	static final int DETAILS_HEIGHT = 2 * ROW_HEIGHT;
 
-	static int height(SplitsView view)
+	static int height(SplitsView view, Set<Section> sections)
 	{
-		return HEADER_HEIGHT + view.getRows().size() * ROW_HEIGHT + FOOTER_HEIGHT;
+		return sections.stream().mapToInt(section -> height(view, sections, section)).sum();
+	}
+
+	private static int height(SplitsView view, Set<Section> sections, Section section)
+	{
+		switch (section)
+		{
+			case TITLE:
+				return HEADER_HEIGHT;
+			case SPLITS:
+				return view.getRows().size() * ROW_HEIGHT;
+			case TIMER:
+				return FOOTER_HEIGHT;
+			case PERSONAL_BEST:
+				return sections.contains(Section.TIMER) ? 0 : ROW_HEIGHT;
+			case GRAPH:
+				return GraphPainter.HEIGHT;
+			default:
+				return ROW_HEIGHT;
+		}
 	}
 
 	/**
-	 * @return the step whose row is at this height, or null
+	 * @return the step whose row is at this height when every section is shown, or null
 	 */
 	@Nullable
 	static Step stepAt(SplitsView view, int y)
@@ -45,58 +64,89 @@ class SplitsPainter
 		return row >= 0 && row < view.getRows().size() ? view.getRows().get(row).getStep() : null;
 	}
 
-	static void paint(Graphics2D graphics, SplitsView view, int width)
+	static void paint(Graphics2D graphics, SplitsView view, int width, Set<Section> sections)
 	{
-		graphics.setColor(BACKGROUND);
-		graphics.fillRect(0, 0, width, height(view));
-
-		graphics.setFont(FontManager.getRunescapeBoldFont());
-		drawCentered(graphics, fit(graphics, view.getRoute().getName(), width - 2 * PADDING), width, HEADER_HEIGHT);
-
-		graphics.setFont(FontManager.getRunescapeFont());
-		int y = HEADER_HEIGHT;
-		for (SplitRow row : view.getRows())
+		Graphics2D copy = (Graphics2D) graphics.create();
+		for (Section section : Section.values())
 		{
-			drawRow(graphics, row, y, width);
-			y += ROW_HEIGHT;
+			int height = sections.contains(section) ? height(view, sections, section) : 0;
+			if (height > 0)
+			{
+				copy.setStroke(new BasicStroke(1));
+				if (section != Section.GRAPH)
+				{
+					copy.setColor(BACKGROUND);
+					copy.fillRect(0, 0, width, height);
+				}
+				paint(copy, view, width, section, sections);
+				copy.translate(0, height);
+			}
 		}
-		graphics.setColor(SEPARATOR);
-		graphics.setStroke(new BasicStroke(1));
-		graphics.drawLine(0, y, width - 1, y);
-
-		graphics.setFont(FontManager.getRunescapeBoldFont().deriveFont(32f));
-		String time = view.getFormat().elapsed(view);
-		drawRight(graphics, time, width - PADDING, y + 33, view.getTimerColor());
-
-		graphics.setFont(FontManager.getRunescapeSmallFont());
-		drawLeft(graphics, "PB", PADDING, y + 19, DIMMED);
-		drawLeft(graphics, view.getPersonalBest(), PADDING, y + 33, Color.WHITE);
+		copy.dispose();
 	}
 
-	/**
-	 * Draws the lines shown only in the side panel.
-	 */
-	static void paintDetails(Graphics2D graphics, SplitsView view, int width)
+	private static void paint(Graphics2D graphics, SplitsView view, int width, Section section, Set<Section> sections)
 	{
-		graphics.setColor(BACKGROUND);
-		graphics.fillRect(0, 0, width, DETAILS_HEIGHT);
+		TimeFormat format = view.getFormat();
+		switch (section)
+		{
+			case TITLE:
+				graphics.setFont(FontManager.getRunescapeBoldFont());
+				drawCentered(graphics, fit(graphics, view.getRoute().getName(), width - 2 * PADDING), width, HEADER_HEIGHT);
+				break;
+			case SPLITS:
+				graphics.setFont(FontManager.getRunescapeFont());
+				int y = 0;
+				for (SplitRow row : view.getRows())
+				{
+					drawRow(graphics, row, y, width);
+					y += ROW_HEIGHT;
+				}
+				break;
+			case TIMER:
+				graphics.setColor(SEPARATOR);
+				graphics.drawLine(0, 0, width - 1, 0);
+				graphics.setFont(FontManager.getRunescapeBoldFont().deriveFont(32f));
+				drawRight(graphics, format.elapsed(view), width - PADDING, 33, view.getTimerColor());
+				if (sections.contains(Section.PERSONAL_BEST))
+				{
+					graphics.setFont(FontManager.getRunescapeSmallFont());
+					drawLeft(graphics, "PB", PADDING, 19, DIMMED);
+					drawLeft(graphics, view.getPersonalBest(), PADDING, 33, Color.WHITE);
+				}
+				break;
+			case PERSONAL_BEST:
+				drawDetail(graphics, "Personal best", view.getPersonalBest(), Color.WHITE, width);
+				break;
+			case GRAPH:
+				GraphPainter.paint((Graphics2D) graphics.create(), view.getGraph(), width);
+				break;
+			case PREVIOUS_SEGMENT:
+				Integer previous = view.getPreviousSegment();
+				drawDetail(graphics, "Previous segment", previous == null ? "-" : format.delta(previous),
+					previous == null ? DIMMED : previous <= 0 ? AHEAD : BEHIND, width);
+				break;
+			case BEST_POSSIBLE_TIME:
+				drawTime(graphics, "Best possible time", view.getBestPossibleTime(), format, width);
+				break;
+			case SUM_OF_BEST:
+				drawTime(graphics, "Sum of best", view.getSumOfBest(), format, width);
+				break;
+		}
+	}
+
+	private static void drawTime(Graphics2D graphics, String name, @Nullable Integer ticks, TimeFormat format, int width)
+	{
+		drawDetail(graphics, name, ticks == null ? "-" : format.ticks(ticks), ticks == null ? DIMMED : Color.WHITE, width);
+	}
+
+	private static void drawDetail(Graphics2D graphics, String name, String value, Color color, int width)
+	{
 		graphics.setFont(FontManager.getRunescapeFont());
-
-		Integer previous = view.getPreviousSegment();
-		drawDetail(graphics, "Previous segment", previous == null ? "-" : view.getFormat().delta(previous),
-			previous == null ? DIMMED : previous <= 0 ? AHEAD : BEHIND, 0, width);
-
-		Integer best = view.getBestPossibleTime();
-		drawDetail(graphics, "Best possible time", best == null ? "-" : view.getFormat().ticks(best),
-			best == null ? DIMMED : Color.WHITE, ROW_HEIGHT, width);
-	}
-
-	private static void drawDetail(Graphics2D graphics, String name, String value, Color color, int y, int width)
-	{
 		graphics.setColor(SEPARATOR);
-		graphics.drawLine(0, y, width - 1, y);
-		drawLeft(graphics, name, PADDING, y + 16, DIMMED);
-		drawRight(graphics, value, width - PADDING, y + 16, color);
+		graphics.drawLine(0, 0, width - 1, 0);
+		drawLeft(graphics, name, PADDING, 16, DIMMED);
+		drawRight(graphics, value, width - PADDING, 16, color);
 	}
 
 	private static void drawRow(Graphics2D graphics, SplitRow row, int y, int width)

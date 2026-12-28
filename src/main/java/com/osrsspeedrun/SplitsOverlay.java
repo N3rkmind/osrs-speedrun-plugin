@@ -2,6 +2,8 @@ package com.osrsspeedrun;
 
 import java.awt.Dimension;
 import java.awt.Graphics2D;
+import java.util.EnumSet;
+import java.util.Set;
 import javax.inject.Inject;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayPosition;
@@ -28,7 +30,15 @@ class SplitsOverlay extends Overlay
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
-		int height = plugin.isOverlayVisible() ? paintTimer(graphics) : 0;
+		int height = 0;
+		if (plugin.isOverlayVisible())
+		{
+			SplitsView view = plugin.getView();
+			Set<Section> sections = getSections(view);
+			SplitsPainter.paint(graphics, view, WIDTH, sections);
+			height = SplitsPainter.height(view, sections);
+		}
+
 		EventDrops drops = plugin.getEventDrops();
 		if (!drops.isEmpty())
 		{
@@ -40,19 +50,25 @@ class SplitsOverlay extends Overlay
 		return height == 0 ? null : new Dimension(WIDTH, height);
 	}
 
-	private int paintTimer(Graphics2D graphics)
+	private Set<Section> getSections(SplitsView view)
 	{
-		SplitsView view = plugin.getView();
-		SplitsPainter.paint(graphics, view, WIDTH);
-		int height = SplitsPainter.height(view);
-		if (config.showGraph() && view.getGraph().isAvailable())
+		Set<Section> sections = EnumSet.noneOf(Section.class);
+		addIf(sections, Section.TITLE, config.showTitle());
+		addIf(sections, Section.SPLITS, config.showSplits());
+		addIf(sections, Section.TIMER, config.showTimer());
+		addIf(sections, Section.PERSONAL_BEST, config.showPersonalBest());
+		addIf(sections, Section.GRAPH, config.showGraph() && view.getGraph().isAvailable());
+		addIf(sections, Section.PREVIOUS_SEGMENT, config.showPreviousSegment());
+		addIf(sections, Section.BEST_POSSIBLE_TIME, config.showBestPossibleTime());
+		addIf(sections, Section.SUM_OF_BEST, config.showSumOfBest());
+		return sections;
+	}
+
+	private static void addIf(Set<Section> sections, Section section, boolean shown)
+	{
+		if (shown)
 		{
-			Graphics2D copy = (Graphics2D) graphics.create();
-			copy.translate(0, height);
-			GraphPainter.paint(copy, view.getGraph(), WIDTH);
-			copy.dispose();
-			height += GraphPainter.HEIGHT;
+			sections.add(section);
 		}
-		return height;
 	}
 }
