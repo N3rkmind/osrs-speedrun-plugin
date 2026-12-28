@@ -18,7 +18,7 @@ Under the time, a second timer shows how long the current split has taken on its
 
 Times are counted in game ticks (0.6 seconds each), and the settings let you show them as ticks instead of minutes and seconds.
 
-There are two graphs to choose from in the settings, both drawn against the run you compare with (personal best, last run or average):
+There are two graphs, which can be shown together or one at a time, both drawn against the run you compare with (personal best, last run or average):
 
 - **Ghost curve:** how long each split took on its own, higher is faster. The faint curve is the run you compare with, shown in full from the start. The white dot is the current split: it sinks as time passes, and once it is below the ghost that split is late.
 - **Ahead or behind:** how the total gap changes during the run. The middle line is the run you compare with: above it you are ahead, below it you are behind.

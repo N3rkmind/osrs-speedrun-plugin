@@ -345,7 +345,7 @@ public class SpeedrunPlugin extends Plugin
 		{
 			case "timeFormat":
 			case "splitTimes":
-			case "graphType":
+			case "graphs":
 				clientThread.invoke(this::updateView);
 				break;
 			case "showEvents":
@@ -629,7 +629,7 @@ public class SpeedrunPlugin extends Plugin
 		int splitStart = splits.isEmpty() ? 0 : splits.get(splits.size() - 1).getTicks();
 		List<Step> order = rows.stream().map(SplitRow::getStep).collect(Collectors.toList());
 		view = new SplitsView(route, getRoutes(), recording == null ? null : List.copyOf(recording), run.getPhase(), run.getTicks(), System.nanoTime(),
-			rows, List.copyOf(splits), List.copyOf(comparison), comparisonName, comparisonColor, config.graphType(), splitStart, SplitRows.currentSegment(run, comparison), getTimerColor(graph), getPersonalBestText(),
+			rows, List.copyOf(splits), List.copyOf(comparison), comparisonName, comparisonColor, config.graphs(), splitStart, SplitRows.currentSegment(run, comparison), getTimerColor(graph), getPersonalBestText(),
 			graph, SplitRows.previousSegment(run, comparison),
 			records.getBestPossibleTime(run.getSplits(), run.getTicks(), SplitRows.remaining(run, route, comparison)),
 			records.getSumOfBest(order), config.timeFormat(), records.getHistory(config.historySize()), records.getPersonalBest());

@@ -12,7 +12,7 @@ import net.runelite.api.Constants;
 @Value
 class SplitsView
 {
-	static final SplitsView EMPTY = new SplitsView(Route.MOONS, List.of(Route.MOONS), null, Run.Phase.WAITING, 0, 0, List.of(), List.of(), List.of(), "", Color.WHITE, GraphType.CURVE, 0, null, Color.WHITE, "-",
+	static final SplitsView EMPTY = new SplitsView(Route.MOONS, List.of(Route.MOONS), null, Run.Phase.WAITING, 0, 0, List.of(), List.of(), List.of(), "", Color.WHITE, GraphType.BOTH, 0, null, Color.WHITE, "-",
 		DeltaGraph.EMPTY, null, null, null, TimeFormat.TIME, List.of(), List.of());
 
 	Route route;

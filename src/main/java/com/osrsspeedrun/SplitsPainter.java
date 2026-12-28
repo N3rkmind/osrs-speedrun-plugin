@@ -49,7 +49,8 @@ class SplitsPainter
 			case PERSONAL_BEST:
 				return sections.contains(Section.TIMER) ? 0 : ROW_HEIGHT;
 			case GRAPH:
-				return view.getGraphType() == GraphType.GAP ? GraphPainter.HEIGHT : CurvePainter.HEIGHT;
+				return (view.getGraphType() == GraphType.CURVE ? 0 : GraphPainter.HEIGHT)
+					+ (view.getGraphType() == GraphType.GAP ? 0 : CurvePainter.HEIGHT);
 			default:
 				return ROW_HEIGHT;
 		}
@@ -123,14 +124,17 @@ class SplitsPainter
 				drawCurrentSplit(graphics, view, width);
 				break;
 			case GRAPH:
-				if (view.getGraphType() == GraphType.GAP)
+				Graphics2D graph = (Graphics2D) graphics.create();
+				if (view.getGraphType() != GraphType.CURVE)
 				{
-					GraphPainter.paint((Graphics2D) graphics.create(), view, width);
+					GraphPainter.paint((Graphics2D) graph.create(), view, width);
+					graph.translate(0, GraphPainter.HEIGHT);
 				}
-				else
+				if (view.getGraphType() != GraphType.GAP)
 				{
-					CurvePainter.paint((Graphics2D) graphics.create(), view, width);
+					CurvePainter.paint(graph, view, width);
 				}
+				graph.dispose();
 				break;
 			case PREVIOUS_SEGMENT:
 				Integer previous = view.getPreviousSegment();

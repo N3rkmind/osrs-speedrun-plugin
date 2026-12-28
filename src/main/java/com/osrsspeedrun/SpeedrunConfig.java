@@ -55,13 +55,13 @@ public interface SpeedrunConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "graphType",
-		name = "Graph type",
-		description = "Ghost curve: how long each split took, over the curve of the run you compare with. Ahead or behind: your gap to that run."
+		keyName = "graphs",
+		name = "Graphs",
+		description = "Ahead or behind: your gap to the run you compare with. Ghost curve: how long each split took, over the curve of that run."
 	)
-	default GraphType graphType()
+	default GraphType graphs()
 	{
-		return GraphType.CURVE;
+		return GraphType.BOTH;
 	}
 
 	@ConfigItem(
@@ -178,7 +178,7 @@ public interface SpeedrunConfig extends Config
 	@ConfigItem(
 		keyName = "showGraph",
 		name = "Graph",
-		description = "Your run against the one you compare with. Choose the graph type above.",
+		description = "Your run against the one you compare with. Choose which graphs above.",
 		position = 11,
 		section = OVERLAY
 	)

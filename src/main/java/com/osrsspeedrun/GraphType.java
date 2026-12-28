@@ -5,8 +5,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum GraphType
 {
-	CURVE("Ghost curve"),
-	GAP("Ahead or behind");
+	BOTH("Both"),
+	GAP("Ahead or behind"),
+	CURVE("Ghost curve");
 
 	private final String displayName;
 
