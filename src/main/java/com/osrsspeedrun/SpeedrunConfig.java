@@ -55,6 +55,16 @@ public interface SpeedrunConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "finishCountdown",
+		name = "Time left bar",
+		description = "Under the result of a run, show a bar that empties until the result disappears."
+	)
+	default boolean finishCountdown()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "openCurrentSplit",
 		name = "Open the current split",
 		description = "During a run, the side panel shows the average, personal best and last runs of the split you are on."

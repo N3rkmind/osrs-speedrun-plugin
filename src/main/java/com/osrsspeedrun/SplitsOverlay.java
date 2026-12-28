@@ -43,6 +43,12 @@ class SplitsOverlay extends Overlay
 			{
 				FinishPainter.paintBanner(graphics, finish, height, WIDTH, config.finishAnimation());
 				height += FinishPainter.BANNER_HEIGHT;
+				if (config.finishCountdown())
+				{
+					float left = 1 - finish.getAgeMillis() / (config.finishSeconds() * 1000f);
+					FinishPainter.paintCountdown(graphics, finish, left, height, WIDTH);
+					height += FinishPainter.COUNTDOWN_HEIGHT;
+				}
 				if (config.finishAnimation())
 				{
 					FinishPainter.paintEffects(graphics, finish, WIDTH, height);

@@ -16,6 +16,7 @@ import net.runelite.client.ui.FontManager;
 class FinishPainter
 {
 	static final int BANNER_HEIGHT = 46;
+	static final int COUNTDOWN_HEIGHT = 5;
 
 	private static final Color FINISH = new Color(0x7FD4FF);
 	private static final Color[] CONFETTI = {SplitsPainter.GOLD, SplitsPainter.AHEAD, FINISH, new Color(0xE29BFF), new Color(0xFF9F45)};
@@ -48,6 +49,19 @@ class FinishPainter
 		drawCentered(graphics, finish.isPersonalBest() ? "NEW PERSONAL BEST!" : "Run complete", y + 20, width, color);
 		graphics.setFont(FontManager.getRunescapeFont());
 		drawCentered(graphics, finish.getDetail(), y + 38, width, Color.WHITE);
+	}
+
+	/**
+	 * Draws the bar that empties until the result disappears.
+	 *
+	 * @param left the part of the time that is left, from 1 to 0
+	 */
+	static void paintCountdown(Graphics2D graphics, Finish finish, float left, int y, int width)
+	{
+		graphics.setColor(SplitsPainter.BACKGROUND);
+		graphics.fillRect(0, y, width, COUNTDOWN_HEIGHT);
+		graphics.setColor(finish.isPersonalBest() ? SplitsPainter.GOLD : FINISH);
+		graphics.fillRect(0, y + 1, Math.round(width * Math.max(0, left)), COUNTDOWN_HEIGHT - 1);
 	}
 
 	/**
