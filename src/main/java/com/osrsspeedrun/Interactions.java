@@ -1,11 +1,14 @@
 package com.osrsspeedrun;
 
+import java.util.HashSet;
+import java.util.Set;
 import javax.annotation.Nullable;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Finds out which clicks become an interaction. A click is only a plan: it counts once the player is at its target and
- * starts to do something, and is forgotten if the player clicks something else or walks away before that.
+ * Finds out which clicks become an interaction. A click is only a plan: it is forgotten if the player clicks something else
+ * or walks away before starting to do something at its target. After that it counts when it gives XP, or when the player is
+ * done if it gives none.
  */
 @Slf4j
 class Interactions
@@ -18,6 +21,8 @@ class Interactions
 	private static final int RUN = 2;
 	// How long the player has to stand next to something without an animation, such as a door, to have used it.
 	private static final int STAND = 2;
+	// Without XP this many ticks after the player stopped, none will come.
+	private static final int DONE = 3;
 
 	private String plannedTarget;
 	private GameEvent planned;
@@ -25,6 +30,11 @@ class Interactions
 	private String usedTarget;
 	private int usedTick;
 	private boolean wasBusy;
+	/** What the player is doing, until it counts. */
+	private GameEvent current;
+	private int quietTicks;
+	/** What gave XP before. Without XP it failed, so it does not count. */
+	private final Set<String> givesXp = new HashSet<>();
 
 	/**
 	 * @param target identifies what was clicked, so that two obstacles with the same name are not mixed up
@@ -70,6 +80,7 @@ class Interactions
 	{
 		cancel();
 		forgetUsed();
+		current = null;
 		wasBusy = false;
 	}
 
@@ -79,26 +90,53 @@ class Interactions
 	 * @param animating whether the player does something other than standing and walking
 	 * @param moved how many tiles the player moved since the last tick
 	 * @param distance how many tiles away the target of the click is, or 0 if the player is already facing it from afar
-	 * @return the interaction that just began, or null
+	 * @param xp whether the player got XP since the last tick
+	 * @return the interaction that counts now, or null
 	 */
 	@Nullable
-	GameEvent update(boolean animating, int moved, int distance, int tick)
+	GameEvent update(boolean animating, int moved, int distance, boolean xp, int tick)
 	{
 		boolean busy = animating || moved > RUN;
 		// What the player was already doing belongs to an earlier click.
 		boolean began = busy && !wasBusy && distance <= REACH;
 		boolean stands = !busy && moved == 0 && distance <= 1 && tick - plannedTick >= STAND;
 		wasBusy = busy;
-		if (planned == null || tick <= plannedTick || !began && !stands)
+		quietTicks = busy || moved > 0 ? 0 : quietTicks + 1;
+
+		if (xp && current != null)
 		{
-			return null;
+			// Before looking at the next click, which often comes before the XP of this one.
+			givesXp.add(current.getKey());
+			return finish("gave XP", tick);
 		}
-		GameEvent event = planned;
-		log.debug("Interaction {}: {}, {} tiles away, {} ticks after the click", event.getName(), began ? "began" : "standing",
-			distance, tick - plannedTick);
-		usedTarget = plannedTarget;
-		usedTick = tick;
-		cancel();
+		if (planned != null && tick > plannedTick && (began || stands))
+		{
+			log.debug("Interaction {} {}: {} tiles away, {} ticks after the click", planned.getName(), began ? "began" : "stands",
+				distance, tick - plannedTick);
+			GameEvent before = current != null && !givesXp.contains(current.getKey()) ? finish("is over", tick) : null;
+			current = planned;
+			quietTicks = 0;
+			usedTarget = plannedTarget;
+			usedTick = tick;
+			cancel();
+			if (before == null && stands && !givesXp.contains(current.getKey()))
+			{
+				return finish("has no animation", tick);
+			}
+			return before;
+		}
+		if (current != null && quietTicks >= DONE && !givesXp.contains(current.getKey()))
+		{
+			return finish("is over", tick);
+		}
+		return null;
+	}
+
+	private GameEvent finish(String reason, int tick)
+	{
+		log.debug("Interaction {} {} at tick {}", current.getName(), reason, tick);
+		GameEvent event = current;
+		current = null;
 		return event;
 	}
 }

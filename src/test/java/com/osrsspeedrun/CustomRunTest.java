@@ -70,7 +70,7 @@ public class CustomRunTest
 	}
 
 	@Test
-	public void timesLapsOneAfterTheOther()
+	public void timesLapsOfACourse()
 	{
 		GameEvent stone = GameEvent.interaction("Jump-to", "Stepping stone");
 		GameEvent tree = GameEvent.interaction("Climb", "Tropical tree");
@@ -85,16 +85,31 @@ public class CustomRunTest
 		assertEquals(Run.Event.FINISHED, run.update(lap("Ape Atoll", "2")));
 		assertEquals(List.of(20, 60), times(run));
 
-		assertTrue(run.startNextLap());
-		ticks(run, 10);
-		// This lap counts from the end of the last one.
-		assertEquals(Run.Event.NONE, run.update(stone));
-		assertEquals(10, run.getTicks());
-		// Without the tree this lap cannot be compared, but its end still starts the next one.
+		assertFalse(run.startNextLap());
+		assertEquals(Run.Event.STARTED, run.update(stone));
 		ticks(run, 50);
-		assertEquals(Run.Event.STARTED, run.update(lap("Ape Atoll", "3")));
+		// Without the tree this lap cannot be compared.
+		assertEquals(Run.Event.CANCELLED, run.update(lap("Ape Atoll", "3")));
+		assertEquals(Run.Phase.WAITING, run.getPhase());
+
+		// A lap left halfway does not keep the next one from starting.
+		run.update(stone);
+		ticks(run, 20);
+		run.update(tree);
+		assertEquals(Run.Event.STARTED, run.update(stone));
 		assertEquals(0, run.getTicks());
 		assertTrue(run.getSplits().isEmpty());
+	}
+
+	@Test
+	public void startsALapAtTheEndOfTheLastOne()
+	{
+		CustomRun run = new CustomRun(Route.custom("id", "Laps", List.of(lap("Ape Atoll", "1"), lap("Ape Atoll", "2"))));
+		assertEquals(Run.Event.STARTED, run.update(lap("Ape Atoll", "3")));
+		ticks(run, 60);
+		assertEquals(Run.Event.FINISHED, run.update(lap("Ape Atoll", "4")));
+		assertTrue(run.startNextLap());
+		assertEquals(Run.Phase.RUNNING, run.getPhase());
 	}
 
 	@Test

@@ -247,9 +247,10 @@ class SpeedrunPanel extends PluginPanel
 			// A run that just started is what the player wants to see.
 			open(timer);
 		}
-		else if (page == timer && current.getPhase() == Run.Phase.FINISHED && lastPhase == Run.Phase.RUNNING && controller.isResultOverGame())
+		else if (page == timer && current.getPhase() == Run.Phase.FINISHED && lastPhase == Run.Phase.RUNNING
+			&& controller.isResultOverGame() && !current.getRoute().isLap())
 		{
-			// The result stays over the game, so the next speedrun can be chosen here.
+			// The result stays over the game, so the next speedrun can be chosen here. The next lap of a course comes soon.
 			openHome();
 		}
 		lastPhase = current.getPhase();
@@ -264,7 +265,7 @@ class SpeedrunPanel extends PluginPanel
 			case FINISHED:
 				return "Finished. Same start to go again";
 			default:
-				return "Starts at: " + (view.getRoute().isLap() ? view.getRoute().getStartName() + ", or end of a lap" : view.getRoute().getStartName());
+				return "Starts at: " + view.getRoute().getStartName();
 		}
 	}
 }

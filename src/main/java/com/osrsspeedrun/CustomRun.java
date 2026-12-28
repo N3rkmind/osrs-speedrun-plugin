@@ -2,7 +2,7 @@ package com.osrsspeedrun;
 
 /**
  * Follows one run of a custom route. Its steps must happen in order, and any other event is ignored.
- * In laps, the end of one is the start of the next, so that no time is lost between them.
+ * If a lap starts at the end of another, the end of one is also the start of the next.
  */
 class CustomRun extends Run
 {
@@ -29,7 +29,6 @@ class CustomRun extends Run
 	Event update(GameEvent event)
 	{
 		String key = event.getKey();
-		boolean lapEnd = lap && key.equals(route.getFinishEvent());
 		if (phase == Phase.RUNNING)
 		{
 			Step next = route.getSteps().get(splits.size());
@@ -43,15 +42,27 @@ class CustomRun extends Run
 				phase = Phase.FINISHED;
 				return Event.FINISHED;
 			}
-			// Before the first split, the same start again means a new attempt. A lap already counts from the end of the
-			// one before, so only its own end, which comes early if a step was missed, starts it over.
-			if (lap ? !lapEnd : !splits.isEmpty())
+			if (!lap)
+			{
+				// Before the first split, the same start again means a new attempt.
+				if (!splits.isEmpty())
+				{
+					return Event.NONE;
+				}
+			}
+			else if (key.equals(route.getFinishEvent()) && !isChained())
+			{
+				// The lap ended without one of its steps, so it cannot be compared.
+				reset();
+				return Event.CANCELLED;
+			}
+			else if (route.getSteps().stream().anyMatch(step -> key.equals(step.getEvent())) && !key.equals(route.getFinishEvent()))
 			{
 				return Event.NONE;
 			}
 		}
 
-		if (!key.equals(route.getStartEvent()) && !lapEnd)
+		if (!key.equals(route.getStartEvent()))
 		{
 			return Event.NONE;
 		}
@@ -59,18 +70,23 @@ class CustomRun extends Run
 		return Event.STARTED;
 	}
 
+	private boolean isChained()
+	{
+		return lap && route.getStartEvent().equals(route.getFinishEvent());
+	}
+
 	/**
-	 * Starts the next lap at the end of this one.
+	 * Starts the next lap at the end of this one, if that is where it starts.
 	 *
-	 * @return whether this route is a lap
+	 * @return whether the next lap started
 	 */
 	boolean startNextLap()
 	{
-		if (lap)
+		if (isChained())
 		{
 			start();
 		}
-		return lap;
+		return isChained();
 	}
 
 	boolean isLap()

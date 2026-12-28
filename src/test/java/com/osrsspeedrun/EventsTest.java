@@ -98,7 +98,7 @@ public class EventsTest
 	}
 
 	@Test
-	public void countsAnInteractionWhenItBeginsAndNotAtTheClick()
+	public void countsAnInteractionWhenItGivesXp()
 	{
 		GameEvent talk = GameEvent.interaction("Talk-to", "Bobawu");
 		GameEvent stone = GameEvent.interaction("Jump-to", "Stepping stone");
@@ -107,33 +107,52 @@ public class EventsTest
 
 		// The first click is replaced before the player gets there.
 		interactions.click("talk", talk, 10);
-		assertNull(interactions.update(false, 2, 6, 11));
+		assertNull(interactions.update(false, 2, 6, false, 11));
 		interactions.click("stone", stone, 11);
-		assertNull(interactions.update(false, 2, 4, 12));
-		assertNull(interactions.update(false, 1, 1, 13));
-		assertEquals(stone, interactions.update(true, 0, 1, 14));
+		assertNull(interactions.update(false, 2, 4, false, 12));
+		assertNull(interactions.update(false, 1, 1, false, 13));
+		assertNull(interactions.update(true, 0, 1, false, 14));
 
-		// Impatient clicks do not count, and the next obstacle waits for the end of this one.
+		// The next obstacle is clicked before the XP of this one.
 		interactions.click("stone", stone, 15);
 		interactions.click("tree", tree, 15);
-		assertNull(interactions.update(true, 1, 1, 16));
-		assertNull(interactions.update(false, 1, 1, 17));
-		assertEquals(tree, interactions.update(true, 0, 1, 18));
-		assertNull(interactions.update(false, 0, 1, 30));
+		assertNull(interactions.update(true, 1, 1, false, 16));
+		assertEquals(stone, interactions.update(false, 1, 1, true, 17));
+		assertNull(interactions.update(true, 0, 1, false, 18));
+		assertEquals(tree, interactions.update(false, 0, 1, true, 20));
+		assertNull(interactions.update(false, 0, 1, false, 30));
+
+		// This time the jump fails, and works after another click.
+		interactions.click("stone", stone, 50);
+		assertNull(interactions.update(true, 0, 1, false, 51));
+		for (int tick = 52; tick < 60; tick++)
+		{
+			assertNull(interactions.update(false, 0, 1, false, tick));
+		}
+		interactions.click("stone", stone, 60);
+		assertNull(interactions.update(true, 0, 1, false, 61));
+		assertEquals(stone, interactions.update(false, 0, 1, true, 62));
 	}
 
 	@Test
-	public void countsWhatHasNoAnimationOnceThePlayerStandsThere()
+	public void countsAnInteractionWithoutXpWhenItIsOver()
 	{
 		GameEvent door = GameEvent.interaction("Open", "Door");
+		GameEvent ladder = GameEvent.interaction("Climb-up", "Ladder");
 		Interactions interactions = new Interactions();
 		interactions.click("door", door, 10);
-		assertNull(interactions.update(false, 2, 1, 11));
-		assertEquals(door, interactions.update(false, 0, 1, 12));
+		assertNull(interactions.update(false, 2, 1, false, 11));
+		assertEquals(door, interactions.update(false, 0, 1, false, 12));
 
 		interactions.click("door", door, 40);
 		interactions.cancel();
-		assertNull(interactions.update(false, 0, 1, 43));
+		assertNull(interactions.update(false, 0, 1, false, 43));
+
+		interactions.click("ladder", ladder, 50);
+		assertNull(interactions.update(true, 0, 1, false, 51));
+		assertNull(interactions.update(false, 0, 1, false, 52));
+		assertNull(interactions.update(false, 0, 1, false, 53));
+		assertEquals(ladder, interactions.update(false, 0, 1, false, 54));
 	}
 
 	@Test

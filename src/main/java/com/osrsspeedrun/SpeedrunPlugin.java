@@ -30,6 +30,7 @@ import net.runelite.api.MenuAction;
 import net.runelite.api.NPC;
 import net.runelite.api.ObjectComposition;
 import net.runelite.api.Player;
+import net.runelite.api.Skill;
 import net.runelite.api.coords.WorldArea;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.ActorDeath;
@@ -40,6 +41,7 @@ import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.HitsplatApplied;
 import net.runelite.api.events.MenuOptionClicked;
+import net.runelite.api.events.StatChanged;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
@@ -125,6 +127,8 @@ public class SpeedrunPlugin extends Plugin
 	private NPC clickedNpc;
 	private WorldArea clickedArea;
 	private WorldPoint lastLocation;
+	private boolean gainedXp;
+	private final Map<Skill, Integer> xp = new EnumMap<>(Skill.class);
 	private int walkAnimation = -1;
 	private final List<GameEvent> tickEvents = new ArrayList<>();
 
@@ -172,7 +176,17 @@ public class SpeedrunPlugin extends Plugin
 			.panel(panel)
 			.build();
 		clientToolbar.addNavigation(navButton);
-		clientThread.invoke(this::loadRoutes);
+		clientThread.invoke(() ->
+		{
+			if (client.getGameState() == GameState.LOGGED_IN)
+			{
+				for (Skill skill : Skill.values())
+				{
+					xp.put(skill, client.getSkillExperience(skill));
+				}
+			}
+			loadRoutes();
+		});
 	}
 
 	@Override
@@ -212,6 +226,8 @@ public class SpeedrunPlugin extends Plugin
 		clickedNpc = null;
 		clickedArea = null;
 		lastLocation = null;
+		gainedXp = false;
+		xp.clear();
 		tickEvents.clear();
 	}
 
@@ -256,7 +272,11 @@ public class SpeedrunPlugin extends Plugin
 		List<GameEvent> events = TickEvents.arrange(tickEvents);
 		if (recording != null)
 		{
-			events.forEach(this::addToRecording);
+			boolean lapEnded = events.stream().anyMatch(event -> event.getCategory() == GameEvent.Category.LAP);
+			// The last obstacle ends the lap, which would be the same split twice.
+			events.stream()
+				.filter(event -> !lapEnded || event.getCategory() != GameEvent.Category.INTERACTION)
+				.forEach(this::addToRecording);
 		}
 		else if (run instanceof CustomRun)
 		{
@@ -337,6 +357,14 @@ public class SpeedrunPlugin extends Plugin
 		{
 			showEvent(new GameEvent(GameEvent.Category.START, npc.getName() + " fight started"));
 		}
+	}
+
+	@Subscribe
+	public void onStatChanged(StatChanged event)
+	{
+		// The first value of a skill is loaded at login, not gained.
+		Integer before = xp.put(event.getSkill(), event.getXp());
+		gainedXp |= before != null && event.getXp() > before;
 	}
 
 	@Subscribe
@@ -426,7 +454,8 @@ public class SpeedrunPlugin extends Plugin
 			log.debug("Player: animation {}, walk {} (usually {}), moved {}, distance {}", player.getAnimation(),
 				player.getWalkAnimation(), walkAnimation, moved, distance);
 		}
-		GameEvent event = interactions.update(animating, moved, distance, client.getTickCount());
+		GameEvent event = interactions.update(animating, moved, distance, gainedXp, client.getTickCount());
+		gainedXp = false;
 		if (event != null)
 		{
 			showEvent(event);
