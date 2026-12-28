@@ -11,12 +11,14 @@ class SplitsOverlay extends Overlay
 	private static final int WIDTH = 214;
 
 	private final SpeedrunPlugin plugin;
+	private final SpeedrunConfig config;
 
 	@Inject
-	SplitsOverlay(SpeedrunPlugin plugin)
+	SplitsOverlay(SpeedrunPlugin plugin, SpeedrunConfig config)
 	{
 		super(plugin);
 		this.plugin = plugin;
+		this.config = config;
 		setPosition(OverlayPosition.TOP_LEFT);
 	}
 
@@ -30,6 +32,13 @@ class SplitsOverlay extends Overlay
 
 		SplitsView view = plugin.getView();
 		SplitsPainter.paint(graphics, view, WIDTH);
-		return new Dimension(WIDTH, SplitsPainter.height(view));
+		int height = SplitsPainter.height(view);
+		if (config.showGraph() && view.getGraph().isAvailable())
+		{
+			graphics.translate(0, height);
+			GraphPainter.paint(graphics, view.getGraph(), WIDTH);
+			height += GraphPainter.HEIGHT;
+		}
+		return new Dimension(WIDTH, height);
 	}
 }

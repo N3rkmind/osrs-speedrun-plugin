@@ -17,16 +17,17 @@ class SplitsPainter
 	static final Color BEHIND = new Color(0xFF5A4F);
 	static final Color GOLD = new Color(0xFFD23F);
 
-	private static final Color BACKGROUND = new Color(18, 18, 22, 215);
+	static final Color BACKGROUND = new Color(18, 18, 22, 215);
 	private static final Color CURRENT_ROW = new Color(46, 88, 160, 190);
-	private static final Color SEPARATOR = new Color(255, 255, 255, 35);
-	private static final Color DIMMED = new Color(0xA8A8B0);
+	static final Color SEPARATOR = new Color(255, 255, 255, 35);
+	static final Color DIMMED = new Color(0xA8A8B0);
 
 	private static final int PADDING = 8;
 	private static final int HEADER_HEIGHT = 24;
 	private static final int ROW_HEIGHT = 21;
 	private static final int FOOTER_HEIGHT = 44;
 	private static final int TIME_WIDTH = 54;
+	static final int DETAILS_HEIGHT = 2 * ROW_HEIGHT;
 
 	static int height(SplitsView view)
 	{
@@ -61,6 +62,32 @@ class SplitsPainter
 		drawLeft(graphics, view.getPersonalBest(), PADDING, y + 33, Color.WHITE);
 	}
 
+	/**
+	 * Draws the lines shown only in the side panel.
+	 */
+	static void paintDetails(Graphics2D graphics, SplitsView view, int width)
+	{
+		graphics.setColor(BACKGROUND);
+		graphics.fillRect(0, 0, width, DETAILS_HEIGHT);
+		graphics.setFont(FontManager.getRunescapeFont());
+
+		Integer previous = view.getPreviousSegment();
+		drawDetail(graphics, "Previous segment", previous == null ? "-" : TimeFormat.delta(previous),
+			previous == null ? DIMMED : previous <= 0 ? AHEAD : BEHIND, 0, width);
+
+		Integer best = view.getBestPossibleTime();
+		drawDetail(graphics, "Best possible time", best == null ? "-" : TimeFormat.ticks(best),
+			best == null ? DIMMED : Color.WHITE, ROW_HEIGHT, width);
+	}
+
+	private static void drawDetail(Graphics2D graphics, String name, String value, Color color, int y, int width)
+	{
+		graphics.setColor(SEPARATOR);
+		graphics.drawLine(0, y, width - 1, y);
+		drawLeft(graphics, name, PADDING, y + 16, DIMMED);
+		drawRight(graphics, value, width - PADDING, y + 16, color);
+	}
+
 	private static void drawRow(Graphics2D graphics, SplitRow row, int y, int width)
 	{
 		if (row.isCurrent())
@@ -77,7 +104,7 @@ class SplitsPainter
 		drawRight(graphics, row.getTime(), width - PADDING, baseline, row.isDone() ? Color.WHITE : DIMMED);
 	}
 
-	private static void drawCentered(Graphics2D graphics, String text, int width, int height)
+	static void drawCentered(Graphics2D graphics, String text, int width, int height)
 	{
 		FontMetrics metrics = graphics.getFontMetrics();
 		int x = (width - metrics.stringWidth(text)) / 2;
@@ -89,7 +116,7 @@ class SplitsPainter
 		drawLeft(graphics, text, right - graphics.getFontMetrics().stringWidth(text), baseline, color);
 	}
 
-	private static void drawLeft(Graphics2D graphics, String text, int x, int baseline, Color color)
+	static void drawLeft(Graphics2D graphics, String text, int x, int baseline, Color color)
 	{
 		graphics.setColor(Color.BLACK);
 		graphics.drawString(text, x + 1, baseline + 1);

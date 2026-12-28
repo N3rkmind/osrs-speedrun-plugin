@@ -2,6 +2,7 @@ package com.osrsspeedrun;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.google.gson.Gson;
@@ -84,6 +85,61 @@ public class RecordsTest
 		assertEquals("2:00.0", rows.get(1).getTime());
 		assertEquals("Blue Moon", rows.get(2).getName());
 		assertEquals("Lunar Chest", rows.get(3).getName());
+	}
+
+	private static MoonsRun runAt(int ticks, int eclipseKill)
+	{
+		MoonsRun run = new MoonsRun();
+		run.update(new MoonsState(null, false, EnumSet.noneOf(Moon.class), Map.of()));
+		run.update(new MoonsState(Moon.ECLIPSE, false, EnumSet.noneOf(Moon.class), Map.of()));
+		for (int tick = 1; tick <= ticks; tick++)
+		{
+			EnumSet<Moon> defeated = tick < eclipseKill ? EnumSet.noneOf(Moon.class) : EnumSet.of(Moon.ECLIPSE);
+			run.update(new MoonsState(null, true, defeated, Map.of()));
+		}
+		return run;
+	}
+
+	@Test
+	public void graphFollowsTheGapToTheComparison()
+	{
+		List<Split> comparison = splits(100, 200, 300);
+
+		DeltaGraph ahead = DeltaGraph.build(runAt(150, 80), comparison, EnumSet.of(Step.ECLIPSE));
+		assertEquals(List.of(new DeltaGraph.Point(80, -20, true, false), new DeltaGraph.Point(150, -20, false, true)), ahead.getPoints());
+		assertEquals(310, ahead.getMaxTicks());
+		assertEquals(20, ahead.getMaxDelta());
+
+		DeltaGraph losingTime = DeltaGraph.build(runAt(230, 80), comparison, EnumSet.noneOf(Step.class));
+		assertEquals(new DeltaGraph.Point(230, 30, false, true), losingTime.getPoints().get(1));
+
+		assertFalse(DeltaGraph.build(runAt(10, 80), List.of(), EnumSet.noneOf(Step.class)).isAvailable());
+	}
+
+	@Test
+	public void givesSegmentTimes()
+	{
+		MoonsRun run = runAt(150, 80);
+		assertEquals(Integer.valueOf(-20), SplitRows.previousSegment(run, splits(100, 200, 300)));
+
+		Records records = new Records();
+		List<Step> remaining = List.of(Step.BLUE, Step.BLOOD);
+		assertNull(records.getBestPossibleTime(run.getSplits(), 150, remaining));
+		List<Split> best = List.of(new Split(Step.ECLIPSE, 70), new Split(Step.BLUE, 170), new Split(Step.BLOOD, 250));
+		records.addSegment(best, 1);
+		records.addSegment(best, 2);
+		assertEquals(Integer.valueOf(260), records.getBestPossibleTime(run.getSplits(), 150, remaining));
+		assertEquals(Integer.valueOf(280), records.getBestPossibleTime(run.getSplits(), 200, remaining));
+	}
+
+	@Test
+	public void comparesWithTheChosenRun()
+	{
+		Records records = new Records();
+		records.addRun(splits(100, 200, 300));
+		records.addRun(splits(110, 210, 310));
+		assertEquals(splits(100, 200, 300), records.getComparison(ComparisonSource.PERSONAL_BEST));
+		assertEquals(splits(110, 210, 310), records.getComparison(ComparisonSource.LAST_RUN));
 	}
 
 	@Test

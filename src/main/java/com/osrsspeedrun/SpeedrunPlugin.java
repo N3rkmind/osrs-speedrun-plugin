@@ -99,7 +99,7 @@ public class SpeedrunPlugin extends Plugin
 	private final Set<Step> goldSplits = EnumSet.noneOf(Step.class);
 	private Records records = new Records();
 
-	// The personal best as it was when the run started, so a new record is still compared with the old one.
+	// The splits to compare with, chosen when the run starts, so a new record is still compared with the old one.
 	private List<Split> comparison = new ArrayList<>();
 
 	@Getter
@@ -195,7 +195,7 @@ public class SpeedrunPlugin extends Plugin
 				break;
 			case STARTED:
 				goldSplits.clear();
-				comparison = records.getPersonalBest();
+				comparison = records.getComparison(config.comparison());
 				break;
 			case SPLIT:
 				saveNewSegments();
@@ -282,6 +282,16 @@ public class SpeedrunPlugin extends Plugin
 
 		switch (event.getKey())
 		{
+			case "comparison":
+				clientThread.invoke(() ->
+				{
+					// A run keeps the comparison it started with.
+					if (run.getPhase() == MoonsRun.Phase.WAITING)
+					{
+						resetRun();
+					}
+				});
+				break;
 			case "startColor":
 				preview(GameEvent.Category.START, "Eclipse Moon room entered");
 				break;
@@ -409,7 +419,7 @@ public class SpeedrunPlugin extends Plugin
 	{
 		run.reset();
 		goldSplits.clear();
-		comparison = records.getPersonalBest();
+		comparison = records.getComparison(config.comparison());
 		updateView();
 	}
 
@@ -443,7 +453,9 @@ public class SpeedrunPlugin extends Plugin
 	private void updateView()
 	{
 		view = new SplitsView(run.getPhase(), run.getTicks(), System.nanoTime(),
-			SplitRows.build(run, comparison, goldSplits), getTimerColor(), getPersonalBestText());
+			SplitRows.build(run, comparison, goldSplits), getTimerColor(), getPersonalBestText(),
+			DeltaGraph.build(run, comparison, goldSplits), SplitRows.previousSegment(run, comparison),
+			records.getBestPossibleTime(run.getSplits(), run.getTicks(), SplitRows.remaining(run, comparison)));
 	}
 
 	boolean isOverlayVisible()

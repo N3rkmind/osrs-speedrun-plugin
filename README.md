@@ -12,7 +12,9 @@ The timer is in the RuneLite sidebar: click the stopwatch icon. It can also be s
 - **Next run:** enter a boss room again.
 - **Cancelled runs:** logging out, hopping worlds, losing the connection, or opening the chest before all three Moons are defeated. Dying does not stop the timer.
 
-Each split is compared with the same split of your personal best: green is ahead, red is behind, and gold is your fastest segment so far. Records are saved separately for each account.
+Each split is compared with the same split of your personal best, or of your last run if you choose that in the settings: green is ahead, red is behind, and gold is your fastest segment so far. Records are saved separately for each account.
+
+The graph shows how the gap changes during the run. The middle line is the run you compare with: above it you are ahead, below it you are behind. The side panel also shows the time gained or lost in the previous segment, and the best time still possible with your fastest segments.
 
 To cancel a run by hand, click **Reset run** in the side panel.
 

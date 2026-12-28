@@ -22,6 +22,26 @@ public interface SpeedrunConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "showGraph",
+		name = "Graph in the game",
+		description = "Also show the graph under the timer over the game. The side panel always shows it."
+	)
+	default boolean showGraph()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "comparison",
+		name = "Compare with",
+		description = "The run your splits and the graph are compared with. A change applies from the next run."
+	)
+	default ComparisonSource comparison()
+	{
+		return ComparisonSource.PERSONAL_BEST;
+	}
+
+	@ConfigItem(
 		keyName = "announceFinish",
 		name = "Final time in chat",
 		description = "Show your final time in the chatbox when a run ends. Only you can see it."

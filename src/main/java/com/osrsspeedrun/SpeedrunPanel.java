@@ -105,7 +105,7 @@ class SpeedrunPanel extends PluginPanel
 		@Override
 		public Dimension getPreferredSize()
 		{
-			return new Dimension(0, SplitsPainter.height(shown));
+			return new Dimension(0, SplitsPainter.height(shown) + GraphPainter.HEIGHT + SplitsPainter.DETAILS_HEIGHT);
 		}
 
 		@Override
@@ -113,6 +113,10 @@ class SpeedrunPanel extends PluginPanel
 		{
 			Graphics2D copy = (Graphics2D) graphics.create();
 			SplitsPainter.paint(copy, shown, getWidth());
+			copy.translate(0, SplitsPainter.height(shown));
+			GraphPainter.paint(copy, shown.getGraph(), getWidth());
+			copy.translate(0, GraphPainter.HEIGHT);
+			SplitsPainter.paintDetails(copy, shown, getWidth());
 			copy.dispose();
 		}
 	}

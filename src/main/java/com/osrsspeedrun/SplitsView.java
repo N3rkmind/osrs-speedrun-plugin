@@ -2,6 +2,7 @@ package com.osrsspeedrun;
 
 import java.awt.Color;
 import java.util.List;
+import javax.annotation.Nullable;
 import lombok.Value;
 import net.runelite.api.Constants;
 
@@ -11,7 +12,8 @@ import net.runelite.api.Constants;
 @Value
 class SplitsView
 {
-	static final SplitsView EMPTY = new SplitsView(MoonsRun.Phase.WAITING, 0, 0, List.of(), Color.WHITE, "-");
+	static final SplitsView EMPTY = new SplitsView(MoonsRun.Phase.WAITING, 0, 0, List.of(), Color.WHITE, "-",
+		DeltaGraph.EMPTY, null, null);
 
 	MoonsRun.Phase phase;
 	int ticks;
@@ -19,6 +21,13 @@ class SplitsView
 	List<SplitRow> rows;
 	Color timerColor;
 	String personalBest;
+	DeltaGraph graph;
+	/** Time gained (negative) or lost in the last segment, in ticks. */
+	@Nullable
+	Integer previousSegment;
+	/** In ticks. */
+	@Nullable
+	Integer bestPossibleTime;
 
 	/**
 	 * The time to display. Between two game ticks it follows the real clock, so that it moves smoothly.
