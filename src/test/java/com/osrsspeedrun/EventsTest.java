@@ -13,24 +13,38 @@ import org.junit.Test;
 
 public class EventsTest
 {
-	@Test
-	public void readsCountsFromChat()
+	private static void assertEvent(GameEvent.Category category, String text, String message)
 	{
-		assertEquals("+1 Prifddinas Agility Course lap (2)",
-			ChatEvents.parse("Your Prifddinas Agility Course lap count is: @mes_hl_red@2</col>."));
-		assertEquals("+1 Nightmare kill (1,130)", ChatEvents.parse("Your Nightmare kill count is: <col=ff0000>1,130</col>"));
-		assertEquals("+1 Theatre of Blood: Entry Mode (73)",
-			ChatEvents.parse("Your completed Theatre of Blood: Entry Mode count is: <col=ff0000>73</col>."));
-		assertEquals("+1 Wintertodt (4)", ChatEvents.parse("Your subdued Wintertodt count is: <col=ff0000>4</col>."));
-		assertEquals("+1 TzHaar-Ket-Rak's First Challenge (1)",
-			ChatEvents.parse("Your completion count for TzHaar-Ket-Rak's First Challenge is: <col=ff0000>1</col>."));
+		assertEquals(new GameEvent(category, text), ChatEvents.parse(message));
+	}
+
+	@Test
+	public void readsLapsFromChat()
+	{
+		assertEvent(GameEvent.Category.LAP, "+1 Prifddinas Agility Course lap (2)",
+			"Your Prifddinas Agility Course lap count is: @mes_hl_red@2</col>.");
+	}
+
+	@Test
+	public void readsKillCountsFromChat()
+	{
+		assertEvent(GameEvent.Category.KILL_COUNT, "+1 Moons of Peril KC (213)",
+			"Your Lunar Chest count is: <col=ff0000>213</col>.");
+		assertEvent(GameEvent.Category.KILL_COUNT, "+1 Nightmare KC (1,130)",
+			"Your Nightmare kill count is: <col=ff0000>1,130</col>");
+		assertEvent(GameEvent.Category.KILL_COUNT, "+1 Theatre of Blood: Entry Mode KC (73)",
+			"Your completed Theatre of Blood: Entry Mode count is: <col=ff0000>73</col>.");
+		assertEvent(GameEvent.Category.KILL_COUNT, "+1 Gauntlet KC (123)",
+			"Your Gauntlet completion count is: <col=ff0000>123</col>.");
+		assertEvent(GameEvent.Category.KILL_COUNT, "+1 TzHaar-Ket-Rak's First Challenge KC (1)",
+			"Your completion count for TzHaar-Ket-Rak's First Challenge is: <col=ff0000>1</col>.");
 	}
 
 	@Test
 	public void readsCollectionLogItems()
 	{
-		assertEquals("Collection log: Eclipse Moon helm",
-			ChatEvents.parse("New item added to your collection log: <col=ff0000>Eclipse Moon helm</col>"));
+		assertEvent(GameEvent.Category.COLLECTION_LOG, "Collection log: Eclipse Moon helm",
+			"New item added to your collection log: <col=ff0000>Eclipse Moon helm</col>");
 	}
 
 	@Test
@@ -64,8 +78,8 @@ public class EventsTest
 	public void spacesOutMessagesThatArriveTogether()
 	{
 		EventDrops drops = new EventDrops();
-		drops.add("first", 0);
-		drops.add("second", 0);
+		drops.add(new GameEvent(GameEvent.Category.STEP, "first"), 0);
+		drops.add(new GameEvent(GameEvent.Category.STEP, "second"), 0);
 
 		assertEquals(List.of("first"), visible(drops, 0));
 		assertEquals(List.of("first", "second"), visible(drops, EventDrops.GAP_NANOS));
@@ -77,7 +91,7 @@ public class EventsTest
 	private static List<String> visible(EventDrops drops, long now)
 	{
 		List<String> texts = new ArrayList<>();
-		drops.forEachVisible(now, (text, progress) -> texts.add(text));
+		drops.forEachVisible(now, (event, progress) -> texts.add(event.getText()));
 		return texts;
 	}
 }

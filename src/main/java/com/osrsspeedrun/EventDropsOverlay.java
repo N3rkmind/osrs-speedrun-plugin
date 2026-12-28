@@ -11,7 +11,6 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 class EventDropsOverlay extends Overlay
 {
 	private static final Dimension SIZE = new Dimension(300, 130);
-	private static final Color TEXT = new Color(0xFFD23F);
 
 	// The share of its time during which a message fades out.
 	private static final float FADE = 0.3f;
@@ -35,12 +34,14 @@ class EventDropsOverlay extends Overlay
 		}
 
 		graphics.setFont(FontManager.getRunescapeBoldFont());
-		drops.forEachVisible(System.nanoTime(), (text, progress) -> draw(graphics, text, progress));
+		drops.forEachVisible(System.nanoTime(), (event, progress) -> draw(graphics, event, progress));
 		return SIZE;
 	}
 
-	private static void draw(Graphics2D graphics, String text, float progress)
+	private static void draw(Graphics2D graphics, GameEvent event, float progress)
 	{
+		String text = event.getText();
+		Color color = event.getCategory().getColor();
 		int alpha = Math.round(255 * Math.min(1, (1 - progress) / FADE));
 		int x = (SIZE.width - graphics.getFontMetrics().stringWidth(text)) / 2;
 		int top = graphics.getFontMetrics().getAscent();
@@ -48,7 +49,7 @@ class EventDropsOverlay extends Overlay
 
 		graphics.setColor(new Color(0, 0, 0, alpha));
 		graphics.drawString(text, x + 1, y + 1);
-		graphics.setColor(new Color(TEXT.getRed(), TEXT.getGreen(), TEXT.getBlue(), alpha));
+		graphics.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha));
 		graphics.drawString(text, x, y);
 	}
 }

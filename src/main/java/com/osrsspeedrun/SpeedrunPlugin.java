@@ -172,7 +172,7 @@ public class SpeedrunPlugin extends Plugin
 	public void onGameTick(GameTick tick)
 	{
 		MoonsState state = readState();
-		moonKills.update(state).forEach(moon -> showEvent(moon.getDisplayName() + " defeated"));
+		moonKills.update(state).forEach(moon -> showEvent(new GameEvent(GameEvent.Category.STEP, moon.getDisplayName() + " defeated")));
 		MoonsRun.Event event = run.update(state);
 
 		switch (event)
@@ -212,19 +212,34 @@ public class SpeedrunPlugin extends Plugin
 			return;
 		}
 
-		String event = ChatEvents.parse(message.getMessage());
+		GameEvent event = ChatEvents.parse(message.getMessage());
 		if (event != null)
 		{
 			showEvent(event);
 		}
 	}
 
-	private void showEvent(String text)
+	private void showEvent(GameEvent event)
 	{
-		log.debug("Event: {}", text);
-		if (config.showEvents())
+		log.debug("Event: {}", event);
+		if (isShown(event.getCategory()))
 		{
-			eventDrops.add(text, System.nanoTime());
+			eventDrops.add(event, System.nanoTime());
+		}
+	}
+
+	private boolean isShown(GameEvent.Category category)
+	{
+		switch (category)
+		{
+			case STEP:
+				return config.showSteps();
+			case KILL_COUNT:
+				return config.showKillCounts();
+			case LAP:
+				return config.showLaps();
+			default:
+				return config.showCollectionLog();
 		}
 	}
 

@@ -18,7 +18,12 @@ To cancel a run by hand, click **Reset run** in the side panel.
 
 ## Event messages
 
-A short message rises on the screen, like an XP drop, when you defeat a Moon, when the game announces a new count (boss kills, agility laps, completions) and when you get a new collection log item. Collection log items need the game's own chat notification for new additions to be turned on.
+Short messages rise on the screen, like XP drops. Each kind has its own color and can be turned off:
+
+- **Steps** (blue): part of an activity, such as one Moon defeated.
+- **Kill counts** (gold): a boss or activity whose count went up. The Moons of Peril count when you open the Lunar Chest.
+- **Agility laps** (green).
+- **Collection log** (purple): needs the game's own chat notification for new additions to be turned on.
 
 ## Development
 
