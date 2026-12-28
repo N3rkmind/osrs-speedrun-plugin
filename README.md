@@ -2,7 +2,7 @@
 
 A RuneLite plugin that times activities automatically and shows the splits live, in the style of LiveSplit.
 
-Click the stopwatch icon in the RuneLite sidebar and choose a speedrun. Only the chosen one is timed. When a run ends, the side panel goes back to the speedruns while the result stays over the game. It is also shown over the game, which can be turned off in the settings.
+Click the stopwatch icon in the RuneLite sidebar and choose a speedrun. Only the chosen one is timed. When a run ends, the side panel goes back to the speedruns while the result stays over the game. **Stop run** ends a run early without recording a time. It is also shown over the game, which can be turned off in the settings.
 
 ## Looks
 

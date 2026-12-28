@@ -88,7 +88,7 @@ class SpeedrunPanel extends PluginPanel
 		status.setFont(FontManager.getRunescapeSmallFont());
 		status.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
 		reset.setFocusable(false);
-		reset.addActionListener(e -> controller.reset());
+		reset.addActionListener(e -> stopOrReset());
 		delete.setFocusable(false);
 		delete.addActionListener(e -> confirmDelete());
 
@@ -144,6 +144,16 @@ class SpeedrunPanel extends PluginPanel
 		repaint();
 	}
 
+	private void stopOrReset()
+	{
+		boolean running = controller.getView().getPhase() == Run.Phase.RUNNING;
+		controller.reset();
+		if (running)
+		{
+			openHome();
+		}
+	}
+
 	private void confirmDelete()
 	{
 		Route route = controller.getView().getRoute();
@@ -178,6 +188,7 @@ class SpeedrunPanel extends PluginPanel
 		timerView.show(current);
 		preview.show(current);
 		status.setText(describe(current));
+		reset.setText(current.getPhase() == Run.Phase.RUNNING ? "Stop run" : "Reset run");
 		reset.setEnabled(current.getPhase() != Run.Phase.WAITING);
 		delete.setVisible(current.getRoute().isCustom());
 	}

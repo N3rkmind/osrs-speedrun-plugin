@@ -23,6 +23,8 @@ class HomePage extends JPanel
 	private Route shownRoute;
 	private Map<String, Integer> shownBests = Map.of();
 	private TimeFormat shownFormat;
+	/** The time of the run in progress, in ticks, or -1 if there is none. */
+	private int shownTicks = -1;
 
 	HomePage(SpeedrunPanel.Controller controller, Runnable onOpenSettings, Runnable onOpenTimer)
 	{
@@ -52,8 +54,9 @@ class HomePage extends JPanel
 
 	void show(SplitsView view)
 	{
+		int ticks = view.getPhase() == Run.Phase.RUNNING ? view.getTicks() : -1;
 		if (view.getRoutes().equals(shownRoutes) && view.getRoute().equals(shownRoute)
-			&& view.getPersonalBests().equals(shownBests) && view.getFormat() == shownFormat)
+			&& view.getPersonalBests().equals(shownBests) && view.getFormat() == shownFormat && ticks == shownTicks)
 		{
 			return;
 		}
@@ -62,6 +65,7 @@ class HomePage extends JPanel
 		shownRoute = view.getRoute();
 		shownBests = view.getPersonalBests();
 		shownFormat = view.getFormat();
+		shownTicks = ticks;
 		if (!sameRoutes)
 		{
 			build();
@@ -71,7 +75,20 @@ class HomePage extends JPanel
 		{
 			Route route = shownRoutes.get(i);
 			Integer best = shownBests.get(route.getId());
-			((RouteTile) grid.getComponent(i)).show(best == null ? "No time yet" : "PB " + shownFormat.ticks(best), route.equals(shownRoute));
+			boolean selected = route.equals(shownRoute);
+			RouteTile tile = (RouteTile) grid.getComponent(i);
+			if (selected && ticks >= 0)
+			{
+				tile.show("Running " + shownFormat.ticks(ticks), SplitsPainter.AHEAD, true);
+			}
+			else if (best == null)
+			{
+				tile.show("No time yet", SplitsPainter.DIMMED, selected);
+			}
+			else
+			{
+				tile.show("PB " + shownFormat.ticks(best), SplitsPainter.GOLD, selected);
+			}
 		}
 	}
 

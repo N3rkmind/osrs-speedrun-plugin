@@ -29,6 +29,7 @@ class RouteTile extends JComponent
 	@Nullable
 	private final String name;
 	private String detail = "";
+	private Color detailColor = SplitsPainter.DIMMED;
 	private BufferedImage picture;
 	private boolean selected;
 	private boolean hovered;
@@ -66,9 +67,10 @@ class RouteTile extends JComponent
 		});
 	}
 
-	void show(String detail, boolean selected)
+	void show(String detail, Color detailColor, boolean selected)
 	{
 		this.detail = detail;
+		this.detailColor = detailColor;
 		this.selected = selected;
 		repaint();
 	}
@@ -100,7 +102,7 @@ class RouteTile extends JComponent
 			graphics.setFont(FontManager.getRunescapeBoldFont());
 			paintName(graphics, width - 12, height - 21);
 			graphics.setFont(FontManager.getRunescapeSmallFont());
-			SplitsPainter.drawLeft(graphics, detail, 6, height - 7, detail.startsWith("PB") ? SplitsPainter.GOLD : SplitsPainter.DIMMED);
+			SplitsPainter.drawLeft(graphics, detail, 6, height - 7, detailColor);
 		}
 
 		if (hovered)
