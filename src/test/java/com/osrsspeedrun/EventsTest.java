@@ -10,6 +10,7 @@ import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import net.runelite.api.Skill;
 import org.junit.Test;
 
 public class EventsTest
@@ -107,31 +108,38 @@ public class EventsTest
 
 		// The first click is replaced before the player gets there.
 		interactions.click("talk", talk, 10);
-		assertNull(interactions.update(false, 2, 6, false, 11));
+		assertNull(interactions.update(false, 2, 6, null, 11));
 		interactions.click("stone", stone, 11);
-		assertNull(interactions.update(false, 2, 4, false, 12));
-		assertNull(interactions.update(false, 1, 1, false, 13));
-		assertNull(interactions.update(true, 0, 1, false, 14));
+		assertNull(interactions.update(false, 2, 4, null, 12));
+		assertNull(interactions.update(false, 1, 1, null, 13));
+		assertNull(interactions.update(true, 0, 1, null, 14));
 
 		// The next obstacle is clicked before the XP of this one.
 		interactions.click("stone", stone, 15);
 		interactions.click("tree", tree, 15);
-		assertNull(interactions.update(true, 1, 1, false, 16));
-		assertEquals(stone, interactions.update(false, 1, 1, true, 17));
-		assertNull(interactions.update(true, 0, 1, false, 18));
-		assertEquals(tree, interactions.update(false, 0, 1, true, 20));
-		assertNull(interactions.update(false, 0, 1, false, 30));
+		assertNull(interactions.update(true, 1, 1, null, 16));
+		assertEquals(stone, interactions.update(false, 1, 1, Skill.AGILITY, 17));
+		assertNull(interactions.update(true, 0, 1, null, 18));
+		assertEquals(tree, interactions.update(false, 0, 1, Skill.AGILITY, 20));
+		assertNull(interactions.update(false, 0, 1, null, 30));
+
+		// The jump can begin a while after the player got there.
+		interactions.click("stone", stone, 40);
+		assertNull(interactions.update(false, 0, 1, null, 42));
+		assertNull(interactions.update(false, 0, 1, null, 43));
+		assertNull(interactions.update(true, 1, 0, null, 44));
+		assertEquals(stone, interactions.update(false, 1, 0, Skill.AGILITY, 48));
 
 		// This time the jump fails, and works after another click.
-		interactions.click("stone", stone, 50);
-		assertNull(interactions.update(true, 0, 1, false, 51));
-		for (int tick = 52; tick < 60; tick++)
+		interactions.click("stone", stone, 70);
+		assertNull(interactions.update(true, 0, 1, null, 71));
+		for (int tick = 72; tick < 85; tick++)
 		{
-			assertNull(interactions.update(false, 0, 1, false, tick));
+			assertNull(interactions.update(false, 0, 1, null, tick));
 		}
-		interactions.click("stone", stone, 60);
-		assertNull(interactions.update(true, 0, 1, false, 61));
-		assertEquals(stone, interactions.update(false, 0, 1, true, 62));
+		interactions.click("stone", stone, 86);
+		assertNull(interactions.update(true, 0, 1, null, 87));
+		assertEquals(stone, interactions.update(false, 0, 1, Skill.AGILITY, 88));
 	}
 
 	@Test
@@ -153,7 +161,7 @@ public class EventsTest
 				busy |= tick >= begins[i] && tick < gains[i];
 				xp |= tick == gains[i];
 			}
-			GameEvent event = interactions.update(busy, 1, 1, xp, tick);
+			GameEvent event = interactions.update(busy, 1, 1, xp ? Skill.AGILITY : null, tick);
 			if (event != null)
 			{
 				used.add(event.getName() + " " + tick);
@@ -176,18 +184,21 @@ public class EventsTest
 		GameEvent ladder = GameEvent.interaction("Climb-up", "Ladder");
 		Interactions interactions = new Interactions();
 		interactions.click("door", door, 10);
-		assertNull(interactions.update(false, 2, 1, false, 11));
-		assertEquals(door, interactions.update(false, 0, 1, false, 12));
+		assertNull(interactions.update(false, 2, 1, null, 11));
+		assertNull(interactions.update(false, 0, 1, null, 12));
+		assertNull(interactions.update(false, 0, 1, null, 13));
+		// The player goes through.
+		assertEquals(door, interactions.update(false, 1, 1, null, 14));
 
 		interactions.click("door", door, 40);
 		interactions.cancel();
-		assertNull(interactions.update(false, 0, 1, false, 43));
+		assertNull(interactions.update(false, 0, 1, null, 43));
 
 		interactions.click("ladder", ladder, 50);
-		assertNull(interactions.update(true, 0, 1, false, 51));
-		assertNull(interactions.update(false, 0, 1, false, 52));
-		assertNull(interactions.update(false, 0, 1, false, 53));
-		assertEquals(ladder, interactions.update(false, 0, 1, false, 54));
+		assertNull(interactions.update(true, 0, 1, null, 51));
+		assertNull(interactions.update(false, 0, 1, null, 52));
+		assertNull(interactions.update(false, 0, 1, null, 53));
+		assertEquals(ladder, interactions.update(false, 0, 1, null, 54));
 	}
 
 	@Test

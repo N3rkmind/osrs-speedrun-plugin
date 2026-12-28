@@ -129,7 +129,7 @@ public class SpeedrunPlugin extends Plugin
 	private NPC clickedNpc;
 	private WorldArea clickedArea;
 	private WorldPoint lastLocation;
-	private boolean gainedXp;
+	private Skill gainedSkill;
 	private final Map<Skill, Integer> xp = new EnumMap<>(Skill.class);
 	/** The usual one, or -1 while it is not known. */
 	private int walkAnimation = -1;
@@ -231,7 +231,7 @@ public class SpeedrunPlugin extends Plugin
 		clickedNpc = null;
 		clickedArea = null;
 		lastLocation = null;
-		gainedXp = false;
+		gainedSkill = null;
 		xp.clear();
 		tickEvents.clear();
 	}
@@ -369,7 +369,10 @@ public class SpeedrunPlugin extends Plugin
 	{
 		// The first value of a skill is loaded at login, not gained.
 		Integer before = xp.put(event.getSkill(), event.getXp());
-		gainedXp |= before != null && event.getXp() > before;
+		if (before != null && event.getXp() > before && gainedSkill != Skill.AGILITY)
+		{
+			gainedSkill = event.getSkill();
+		}
 	}
 
 	@Subscribe
@@ -462,8 +465,8 @@ public class SpeedrunPlugin extends Plugin
 			log.debug("Player: animation {}, walk {} (usually {}), moved {}, distance {}", player.getAnimation(),
 				player.getWalkAnimation(), walkAnimation, moved, distance);
 		}
-		GameEvent event = interactions.update(animating, moved, distance, gainedXp, client.getTickCount());
-		gainedXp = false;
+		GameEvent event = interactions.update(animating, moved, distance, gainedSkill, client.getTickCount());
+		gainedSkill = null;
 		if (event != null)
 		{
 			showEvent(event);

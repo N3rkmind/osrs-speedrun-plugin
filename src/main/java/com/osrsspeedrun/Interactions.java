@@ -4,6 +4,7 @@ import java.util.HashSet;
 import java.util.Set;
 import javax.annotation.Nullable;
 import lombok.extern.slf4j.Slf4j;
+import net.runelite.api.Skill;
 
 /**
  * Finds out which clicks become an interaction. A click is only a plan: it is forgotten if the player clicks something else
@@ -19,10 +20,12 @@ class Interactions
 	private static final int REACH = 5;
 	// Moving more tiles than running in one tick means the player is being carried, by a jump for example.
 	private static final int RUN = 2;
-	// How long the player has to stand next to something without an animation, such as a door, to have used it.
+	// How long the player has to stand next to something to have reached it.
 	private static final int STAND = 2;
 	// Without XP this many ticks after the player stopped, none will come.
 	private static final int DONE = 3;
+	// Some obstacles only begin after standing next to them for a few ticks.
+	private static final int WAIT = 8;
 
 	private String plannedTarget;
 	private GameEvent planned;
@@ -33,8 +36,10 @@ class Interactions
 	/** What the player is doing, until it counts. */
 	private GameEvent current;
 	private int quietTicks;
-	/** What gave XP before. Without XP it failed, so it does not count. */
-	private final Set<String> givesXp = new HashSet<>();
+	/** Whether the player only stood there so far, as for a door. */
+	private boolean waiting;
+	/** The Agility obstacles. Without XP they failed, so they do not count. */
+	private final Set<String> obstacles = new HashSet<>();
 
 	/**
 	 * @param target identifies what was clicked, so that two obstacles with the same name are not mixed up
@@ -90,11 +95,11 @@ class Interactions
 	 * @param animating whether the player does something other than standing and walking
 	 * @param moved how many tiles the player moved since the last tick
 	 * @param distance how many tiles away the target of the click is, or 0 if the player is already facing it from afar
-	 * @param xp whether the player got XP since the last tick
+	 * @param gained a skill that got XP since the last tick, Agility before any other, or null
 	 * @return the interaction that counts now, or null
 	 */
 	@Nullable
-	GameEvent update(boolean animating, int moved, int distance, boolean xp, int tick)
+	GameEvent update(boolean animating, int moved, int distance, @Nullable Skill gained, int tick)
 	{
 		boolean busy = animating || moved > RUN;
 		// What the player was already doing belongs to an earlier click.
@@ -103,29 +108,31 @@ class Interactions
 		wasBusy = busy;
 		quietTicks = busy || moved > 0 ? 0 : quietTicks + 1;
 
-		if (xp && current != null)
+		if (gained != null && current != null)
 		{
 			// Before looking at the next click, which often comes before the XP of this one.
-			givesXp.add(current.getKey());
+			if (gained == Skill.AGILITY)
+			{
+				obstacles.add(current.getKey());
+			}
 			return finish("gave XP", tick);
 		}
 		if (planned != null && tick > plannedTick && (began || stands))
 		{
 			log.debug("Interaction {} {}: {} tiles away, {} ticks after the click", planned.getName(), began ? "began" : "stands",
 				distance, tick - plannedTick);
-			GameEvent before = current != null && !givesXp.contains(current.getKey()) ? finish("is over", tick) : null;
+			GameEvent before = current != null && !obstacles.contains(current.getKey()) ? finish("is over", tick) : null;
 			current = planned;
+			waiting = !began;
 			quietTicks = 0;
 			usedTarget = plannedTarget;
 			usedTick = tick;
 			cancel();
-			if (before == null && stands && !givesXp.contains(current.getKey()))
-			{
-				return finish("has no animation", tick);
-			}
 			return before;
 		}
-		if (current != null && quietTicks >= DONE && !givesXp.contains(current.getKey()))
+		waiting &= !busy;
+		boolean over = waiting ? moved > 0 || quietTicks >= WAIT : quietTicks >= DONE;
+		if (current != null && over && !obstacles.contains(current.getKey()))
 		{
 			return finish("is over", tick);
 		}
