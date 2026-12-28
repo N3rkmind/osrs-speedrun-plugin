@@ -812,6 +812,12 @@ public class SpeedrunPlugin extends Plugin
 		}
 
 		@Override
+		public boolean isResultOverGame()
+		{
+			return config.showOverlay() && getFinish() != null;
+		}
+
+		@Override
 		public void reset()
 		{
 			clientThread.invoke(SpeedrunPlugin.this::resetRun);

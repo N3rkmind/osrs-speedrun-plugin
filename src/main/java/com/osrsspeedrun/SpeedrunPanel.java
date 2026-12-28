@@ -27,6 +27,9 @@ class SpeedrunPanel extends PluginPanel
 	{
 		SplitsView getView();
 
+		/** Whether the result of the last run is being shown over the game. */
+		boolean isResultOverGame();
+
 		void reset();
 
 		void openSettings();
@@ -199,6 +202,11 @@ class SpeedrunPanel extends PluginPanel
 		{
 			// A run that just started is what the player wants to see.
 			open(timer);
+		}
+		else if (page == timer && current.getPhase() == Run.Phase.FINISHED && lastPhase == Run.Phase.RUNNING && controller.isResultOverGame())
+		{
+			// The result stays over the game, so the next speedrun can be chosen here.
+			openHome();
 		}
 		lastPhase = current.getPhase();
 	}
