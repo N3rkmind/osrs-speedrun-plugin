@@ -12,10 +12,16 @@ import net.runelite.api.Constants;
 @Value
 class SplitsView
 {
-	static final SplitsView EMPTY = new SplitsView(MoonsRun.Phase.WAITING, 0, 0, List.of(), Color.WHITE, "-",
+	static final SplitsView EMPTY = new SplitsView(Route.MOONS, List.of(Route.MOONS), null, Run.Phase.WAITING, 0, 0, List.of(), Color.WHITE, "-",
 		DeltaGraph.EMPTY, null, null, TimeFormat.TIME, List.of(), List.of());
 
-	MoonsRun.Phase phase;
+	Route route;
+	/** Every route that can be chosen. */
+	List<Route> routes;
+	/** What happened since the recording of a new route began, or null if none is being recorded. */
+	@Nullable
+	List<GameEvent> recording;
+	Run.Phase phase;
 	int ticks;
 	long tickNanos;
 	List<SplitRow> rows;
@@ -40,7 +46,7 @@ class SplitsView
 	long getElapsedMillis()
 	{
 		long millis = (long) ticks * Constants.GAME_TICK_LENGTH;
-		if (phase == MoonsRun.Phase.RUNNING)
+		if (phase == Run.Phase.RUNNING)
 		{
 			millis += Math.min((System.nanoTime() - tickNanos) / 1_000_000, Constants.GAME_TICK_LENGTH - 1);
 		}

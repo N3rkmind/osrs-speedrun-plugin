@@ -15,7 +15,7 @@ class SplitRows
 	 * Lists the finished steps in the order of this run, then the others in the order of the comparison.
 	 * The Moons can be fought in any order, so times are compared by position: first Moon with first Moon, and so on.
 	 */
-	static List<SplitRow> build(MoonsRun run, List<Split> comparison, Set<Step> goldSplits, TimeFormat format)
+	static List<SplitRow> build(Run run, Route route, List<Split> comparison, Set<String> goldSplits, TimeFormat format)
 	{
 		List<SplitRow> rows = new ArrayList<>();
 		for (Split split : run.getSplits())
@@ -32,11 +32,11 @@ class SplitRows
 					color = SplitsPainter.GOLD;
 				}
 			}
-			rows.add(new SplitRow(split.getStep(), delta, color, format.ticks(split.getTicks()), true, false));
+			rows.add(new SplitRow(route.getStep(split.getStep()), delta, color, format.ticks(split.getTicks()), true, false));
 		}
 
-		boolean current = run.getPhase() == MoonsRun.Phase.RUNNING;
-		for (Step step : remaining(run, comparison))
+		boolean current = run.getPhase() == Run.Phase.RUNNING;
+		for (Step step : remaining(run, route, comparison))
 		{
 			String time = rows.size() < comparison.size() ? format.ticks(comparison.get(rows.size()).getTicks()) : "-";
 			rows.add(new SplitRow(step, "", Color.WHITE, time, false, current));
@@ -48,11 +48,11 @@ class SplitRows
 	/**
 	 * The steps left, in the order they are expected.
 	 */
-	static List<Step> remaining(MoonsRun run, List<Split> comparison)
+	static List<Step> remaining(Run run, Route route, List<Split> comparison)
 	{
 		Set<Step> remaining = new LinkedHashSet<>();
-		comparison.forEach(split -> remaining.add(split.getStep()));
-		remaining.addAll(List.of(Step.values()));
+		comparison.forEach(split -> remaining.add(route.getStep(split.getStep())));
+		remaining.addAll(route.getSteps());
 		remaining.removeIf(run::isDone);
 		return new ArrayList<>(remaining);
 	}
@@ -61,7 +61,7 @@ class SplitRows
 	 * The time gained or lost in the last finished segment alone, or null if there is nothing to compare it with.
 	 */
 	@Nullable
-	static Integer previousSegment(MoonsRun run, List<Split> comparison)
+	static Integer previousSegment(Run run, List<Split> comparison)
 	{
 		int last = run.getSplits().size() - 1;
 		if (last < 0 || last >= comparison.size())

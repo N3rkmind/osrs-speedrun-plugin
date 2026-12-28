@@ -51,7 +51,7 @@ class SplitsPainter
 		graphics.fillRect(0, 0, width, height(view));
 
 		graphics.setFont(FontManager.getRunescapeBoldFont());
-		drawCentered(graphics, "Moons of Peril", width, HEADER_HEIGHT);
+		drawCentered(graphics, fit(graphics, view.getRoute().getName(), width - 2 * PADDING), width, HEADER_HEIGHT);
 
 		graphics.setFont(FontManager.getRunescapeFont());
 		int y = HEADER_HEIGHT;
@@ -110,9 +110,28 @@ class SplitsPainter
 		graphics.drawLine(0, y, width - 1, y);
 
 		int baseline = y + 16;
-		drawLeft(graphics, row.getStep().getDisplayName(), PADDING, baseline, Color.WHITE);
+		int nameWidth = width - 3 * PADDING - TIME_WIDTH - graphics.getFontMetrics().stringWidth(row.getDelta());
+		drawLeft(graphics, fit(graphics, row.getStep().getName(), nameWidth), PADDING, baseline, Color.WHITE);
 		drawRight(graphics, row.getDelta(), width - PADDING - TIME_WIDTH, baseline, row.getDeltaColor());
 		drawRight(graphics, row.getTime(), width - PADDING, baseline, row.isDone() ? Color.WHITE : DIMMED);
+	}
+
+	/**
+	 * Shortens a text that is too wide.
+	 */
+	static String fit(Graphics2D graphics, String text, int width)
+	{
+		FontMetrics metrics = graphics.getFontMetrics();
+		if (metrics.stringWidth(text) <= width)
+		{
+			return text;
+		}
+		int length = text.length();
+		while (length > 0 && metrics.stringWidth(text.substring(0, length) + "...") > width)
+		{
+			length--;
+		}
+		return text.substring(0, length).trim() + "...";
 	}
 
 	static void drawCentered(Graphics2D graphics, String text, int width, int height)

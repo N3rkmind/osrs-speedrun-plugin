@@ -1,0 +1,66 @@
+package com.osrsspeedrun;
+
+import java.util.ArrayList;
+import java.util.List;
+import javax.annotation.Nullable;
+import lombok.Value;
+
+/**
+ * A speedrun that can be timed: what starts it and its steps. Custom ones are saved as JSON, so renaming a field loses them.
+ */
+@Value
+class Route
+{
+	// The Moons can be fought in any order. This is the usual one, used before there is a personal best.
+	static final Route MOONS = new Route("moonsOfPeril", "Moons of Peril", "Boss room entered", null,
+		List.of(Step.ECLIPSE, Step.BLUE, Step.BLOOD, Step.CHEST));
+
+	String id;
+	String name;
+	String startName;
+	/** The key of the event that starts the timer, or null in the built-in route. */
+	@Nullable
+	String startEvent;
+	List<Step> steps;
+
+	/**
+	 * Makes a route from events in the order they must happen. The first one starts the timer and the others are its splits.
+	 */
+	static Route custom(String id, String name, List<GameEvent> events)
+	{
+		List<Step> steps = new ArrayList<>();
+		List<GameEvent> splits = events.subList(1, events.size());
+		for (int i = 0; i < splits.size(); i++)
+		{
+			GameEvent event = splits.get(i);
+			String key = event.getKey();
+			boolean repeated = splits.stream().filter(other -> other.getKey().equals(key)).count() > 1;
+			long number = splits.subList(0, i + 1).stream().filter(other -> other.getKey().equals(key)).count();
+			steps.add(new Step(i + ":" + key, repeated ? number + ". " + event.getName() : event.getName(), key));
+		}
+		return new Route(id, name, events.get(0).getName(), events.get(0).getKey(), List.copyOf(steps));
+	}
+
+	boolean isCustom()
+	{
+		return startEvent != null;
+	}
+
+	/**
+	 * @return the step with this id, or null if this route has none
+	 */
+	@Nullable
+	Step getStep(String stepId)
+	{
+		return steps.stream().filter(step -> step.getId().equals(stepId)).findFirst().orElse(null);
+	}
+
+	/**
+	 * @return whether a custom route read from the config can be used
+	 */
+	boolean isValid()
+	{
+		return id != null && name != null && startName != null && startEvent != null && steps != null && !steps.isEmpty()
+			&& steps.stream().allMatch(step -> step != null && step.getId() != null && step.getName() != null && step.getEvent() != null);
+	}
+}

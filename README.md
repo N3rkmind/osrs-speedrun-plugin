@@ -22,11 +22,19 @@ Click a split in the side panel to see how long it took in your last 5 finished 
 
 To cancel a run by hand, click **Reset run** in the side panel.
 
+## Your own speedruns
+
+Click **New speedrun** in the side panel and do your run once. Every event below appears in a list as it happens. Give the run a name, keep the events you want and click **Save**: the first event starts the timer, and the others are the splits, in that order.
+
+Choose which speedrun to time in the list at the top of the panel. Only that one is timed. Other events during a run are ignored, and the same start again before the first split starts the timer over. The run used to make the list is not saved as a time. Logging out or hopping worlds cancels a run, as in the Moons of Peril, but not the making of a new one.
+
+Your speedruns are shared by your accounts, and each account has its own records.
+
 ## Event messages
 
 Short messages rise on the screen, like XP drops. Click **Settings** in the side panel to choose the color of each kind or turn it off:
 
-- **Starts** (orange): entering a Moon's room, or your first hit on a boss. Bosses are recognized by the game's boss health bar.
+- **Starts** (orange): entering a Moon's room, your first hit on a boss, or your first Agility XP after a break of a minute. Bosses are recognized by the game's boss health bar.
 - **Steps** (blue): part of an activity, such as one Moon defeated.
 - **Kill counts** (gold): a boss or activity whose count went up. The Moons of Peril count when you open the Lunar Chest.
 - **Agility laps** (green).

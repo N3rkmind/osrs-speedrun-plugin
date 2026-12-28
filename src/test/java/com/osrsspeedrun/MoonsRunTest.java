@@ -16,7 +16,7 @@ public class MoonsRunTest
 	private final Set<Moon> defeated = EnumSet.noneOf(Moon.class);
 	private final Map<Moon, Integer> kills = new EnumMap<>(Moon.class);
 
-	private MoonsRun.Event tick(boolean inRoom)
+	private Run.Event tick(boolean inRoom)
 	{
 		return run.update(new MoonsState(inRoom ? Moon.ECLIPSE : null, false, EnumSet.copyOf(defeated), new EnumMap<>(kills)));
 	}
@@ -25,14 +25,14 @@ public class MoonsRunTest
 	{
 		for (int i = 0; i < count; i++)
 		{
-			assertEquals(MoonsRun.Event.NONE, tick(false));
+			assertEquals(Run.Event.NONE, tick(false));
 		}
 	}
 
 	private void start()
 	{
 		tick(false);
-		assertEquals(MoonsRun.Event.STARTED, tick(true));
+		assertEquals(Run.Event.STARTED, tick(true));
 	}
 
 	@Test
@@ -41,19 +41,19 @@ public class MoonsRunTest
 		start();
 		ticks(99);
 		defeated.add(Moon.ECLIPSE);
-		assertEquals(MoonsRun.Event.SPLIT, tick(true));
+		assertEquals(Run.Event.SPLIT, tick(true));
 		ticks(99);
 		defeated.add(Moon.BLOOD);
-		assertEquals(MoonsRun.Event.SPLIT, tick(true));
+		assertEquals(Run.Event.SPLIT, tick(true));
 		ticks(99);
 		defeated.add(Moon.BLUE);
-		assertEquals(MoonsRun.Event.SPLIT, tick(true));
+		assertEquals(Run.Event.SPLIT, tick(true));
 		ticks(19);
 		defeated.clear();
-		assertEquals(MoonsRun.Event.FINISHED, tick(false));
+		assertEquals(Run.Event.FINISHED, tick(false));
 
-		assertEquals(List.of(new Split(Step.ECLIPSE, 100), new Split(Step.BLOOD, 200), new Split(Step.BLUE, 300),
-			new Split(Step.CHEST, 320)), run.getSplits());
+		assertEquals(List.of(new Split(Step.ECLIPSE.getId(), 100), new Split(Step.BLOOD.getId(), 200), new Split(Step.BLUE.getId(), 300),
+			new Split(Step.CHEST.getId(), 320)), run.getSplits());
 		ticks(10);
 		assertEquals(320, run.getTicks());
 	}
@@ -64,18 +64,18 @@ public class MoonsRunTest
 		kills.put(Moon.BLUE, 41);
 		start();
 		kills.put(Moon.BLUE, 42);
-		assertEquals(MoonsRun.Event.SPLIT, tick(true));
-		assertEquals(MoonsRun.Event.NONE, tick(true));
+		assertEquals(Run.Event.SPLIT, tick(true));
+		assertEquals(Run.Event.NONE, tick(true));
 		defeated.add(Moon.BLUE);
-		assertEquals(MoonsRun.Event.NONE, tick(true));
+		assertEquals(Run.Event.NONE, tick(true));
 		assertEquals(1, run.getSplits().size());
 	}
 
 	@Test
 	public void doesNotStartWhenLoggingInInsideABossRoom()
 	{
-		assertEquals(MoonsRun.Event.NONE, tick(true));
-		assertEquals(MoonsRun.Phase.WAITING, run.getPhase());
+		assertEquals(Run.Event.NONE, tick(true));
+		assertEquals(Run.Phase.WAITING, run.getPhase());
 	}
 
 	@Test
@@ -83,7 +83,7 @@ public class MoonsRunTest
 	{
 		defeated.add(Moon.BLOOD);
 		tick(false);
-		assertEquals(MoonsRun.Event.NONE, tick(true));
+		assertEquals(Run.Event.NONE, tick(true));
 	}
 
 	@Test
@@ -93,7 +93,7 @@ public class MoonsRunTest
 		defeated.add(Moon.BLOOD);
 		tick(true);
 		defeated.clear();
-		assertEquals(MoonsRun.Event.CANCELLED, tick(false));
+		assertEquals(Run.Event.CANCELLED, tick(false));
 		assertTrue(run.getSplits().isEmpty());
 	}
 
@@ -102,14 +102,14 @@ public class MoonsRunTest
 	{
 		start();
 		defeated.addAll(EnumSet.allOf(Moon.class));
-		assertEquals(MoonsRun.Event.SPLIT, tick(true));
-		assertEquals(MoonsRun.Event.NONE, tick(false));
+		assertEquals(Run.Event.SPLIT, tick(true));
+		assertEquals(Run.Event.NONE, tick(false));
 		defeated.clear();
-		assertEquals(MoonsRun.Event.FINISHED, tick(false));
+		assertEquals(Run.Event.FINISHED, tick(false));
 
-		assertEquals(MoonsRun.Event.NONE, tick(false));
-		assertEquals(MoonsRun.Phase.FINISHED, run.getPhase());
-		assertEquals(MoonsRun.Event.STARTED, tick(true));
+		assertEquals(Run.Event.NONE, tick(false));
+		assertEquals(Run.Phase.FINISHED, run.getPhase());
+		assertEquals(Run.Event.STARTED, tick(true));
 		assertEquals(0, run.getTicks());
 		assertTrue(run.getSplits().isEmpty());
 	}

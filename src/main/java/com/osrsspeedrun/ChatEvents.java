@@ -48,11 +48,11 @@ class ChatEvents
 	{
 		if (name.endsWith(LAP))
 		{
-			return new GameEvent(GameEvent.Category.LAP, "+1 " + name + " (" + count + ")");
+			return new GameEvent(GameEvent.Category.LAP, name, count);
 		}
 
 		// The three Moons are one boss, and it counts when the chest is opened.
 		String activity = name.equals("Lunar Chest") ? "Moons of Peril" : COUNTED_WORD.matcher(name).replaceFirst("");
-		return new GameEvent(GameEvent.Category.KILL_COUNT, "+1 " + activity + " KC (" + count + ")");
+		return new GameEvent(GameEvent.Category.KILL_COUNT, activity + " KC", count);
 	}
 }

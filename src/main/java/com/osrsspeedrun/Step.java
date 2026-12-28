@@ -1,20 +1,22 @@
 package com.osrsspeedrun;
 
-import lombok.Getter;
-import lombok.RequiredArgsConstructor;
+import javax.annotation.Nullable;
+import lombok.Value;
 
 /**
- * The steps of a Moons of Peril run, each with its own split. Saved by name, so renaming one loses saved records.
+ * One split of a route. Records refer to its id, so changing an id loses saved records.
  */
-@Getter
-@RequiredArgsConstructor
-enum Step
+@Value
+class Step
 {
-	// The Moons can be fought in any order. This is the usual one, used before there is a personal best.
-	ECLIPSE("Eclipse Moon"),
-	BLUE("Blue Moon"),
-	BLOOD("Blood Moon"),
-	CHEST("Lunar Chest");
+	static final Step ECLIPSE = new Step("ECLIPSE", "Eclipse Moon", null);
+	static final Step BLUE = new Step("BLUE", "Blue Moon", null);
+	static final Step BLOOD = new Step("BLOOD", "Blood Moon", null);
+	static final Step CHEST = new Step("CHEST", "Lunar Chest", null);
 
-	private final String displayName;
+	String id;
+	String name;
+	/** The key of the event that completes this step, or null in the built-in route. */
+	@Nullable
+	String event;
 }

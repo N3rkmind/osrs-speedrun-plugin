@@ -4,13 +4,13 @@ import com.google.gson.annotations.SerializedName;
 import lombok.Value;
 
 /**
- * A finished step and the time since the start of the run, in game ticks.
+ * The id of a finished step and the time since the start of the run, in game ticks.
  */
 @Value
 class Split
 {
 	// Named "moon" in the records saved before the chest became a step.
 	@SerializedName("moon")
-	Step step;
+	String step;
 	int ticks;
 }

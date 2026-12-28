@@ -5,12 +5,14 @@ import com.google.gson.JsonParseException;
 import com.google.inject.Provides;
 import java.awt.Color;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import javax.annotation.Nullable;
 import javax.inject.Inject;
 import lombok.Getter;
@@ -21,6 +23,7 @@ import net.runelite.api.GameObject;
 import net.runelite.api.GameState;
 import net.runelite.api.MenuAction;
 import net.runelite.api.NPC;
+import net.runelite.api.Skill;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.ActorDeath;
 import net.runelite.api.events.ChatMessage;
@@ -29,6 +32,7 @@ import net.runelite.api.events.GameObjectSpawned;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.HitsplatApplied;
+import net.runelite.api.events.StatChanged;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
@@ -37,6 +41,7 @@ import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.events.OverlayMenuClicked;
+import net.runelite.client.events.ProfileChanged;
 import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
@@ -54,7 +59,13 @@ import net.runelite.client.util.ImageUtil;
 )
 public class SpeedrunPlugin extends Plugin
 {
-	private static final String RECORDS_KEY = "moonsOfPerilRecords";
+	private static final String MOONS_RECORDS_KEY = "moonsOfPerilRecords";
+	private static final String CUSTOM_RECORDS_KEY = "customRecords_";
+	private static final String CUSTOM_ROUTES_KEY = "customRoutes";
+	private static final String SELECTED_ROUTE_KEY = "selectedRoute";
+
+	// A recording left on by mistake stops growing here.
+	private static final int MAX_RECORDING = 200;
 
 	// How close to an entry statue, in tiles, counts as being in its boss room.
 	private static final int BOSS_ROOM_RADIUS = 12;
@@ -94,9 +105,21 @@ public class SpeedrunPlugin extends Plugin
 	private final MoonEvents moonEvents = new MoonEvents();
 	private final BossFights bossFights = new BossFights();
 
-	private final MoonsRun run = new MoonsRun();
+	private final AgilityTraining agilityTraining = new AgilityTraining();
+	private final List<GameEvent> tickEvents = new ArrayList<>();
+
+	private final MoonsRun moonsRun = new MoonsRun();
+	private final List<Route> customRoutes = new ArrayList<>();
+	private Route route = Route.MOONS;
+
+	// The run of the chosen route: moonsRun, or a CustomRun.
+	private Run run = moonsRun;
+
+	// What happened since the recording of a new route began, or null.
+	private List<GameEvent> recording;
+
 	private final Set<GameObject> statues = new HashSet<>();
-	private final Set<Step> goldSplits = EnumSet.noneOf(Step.class);
+	private final Set<String> goldSplits = new HashSet<>();
 	private Records records = new Records();
 
 	// The splits to compare with, chosen when the run starts, so a new record is still compared with the old one.
@@ -114,7 +137,7 @@ public class SpeedrunPlugin extends Plugin
 		overlayManager.add(overlay);
 		overlayManager.add(eventDropsOverlay);
 
-		SpeedrunPanel panel = new SpeedrunPanel(this::getView, () -> clientThread.invoke(this::resetRun), this::openSettings);
+		SpeedrunPanel panel = new SpeedrunPanel(new PanelController());
 		navButton = NavigationButton.builder()
 			.tooltip("Speedrun Splits")
 			.icon(ImageUtil.loadImageResource(getClass(), "panel_icon.png"))
@@ -122,7 +145,7 @@ public class SpeedrunPlugin extends Plugin
 			.panel(panel)
 			.build();
 		clientToolbar.addNavigation(navButton);
-		clientThread.invoke(this::loadRecords);
+		clientThread.invoke(this::loadRoutes);
 	}
 
 	@Override
@@ -135,10 +158,10 @@ public class SpeedrunPlugin extends Plugin
 		overlay.removeMenuEntry(MenuAction.RUNELITE_OVERLAY, "Reset", "Speedrun Splits");
 		clientThread.invoke(() ->
 		{
+			recording = null;
 			resetRun();
 			statues.clear();
-			moonEvents.reset();
-			bossFights.reset();
+			forgetActivity();
 			eventDrops.clear();
 		});
 	}
@@ -147,6 +170,20 @@ public class SpeedrunPlugin extends Plugin
 	public void onRuneScapeProfileChanged(RuneScapeProfileChanged event)
 	{
 		clientThread.invoke(this::loadRecords);
+	}
+
+	@Subscribe
+	public void onProfileChanged(ProfileChanged event)
+	{
+		clientThread.invoke(this::loadRoutes);
+	}
+
+	private void forgetActivity()
+	{
+		moonEvents.reset();
+		bossFights.reset();
+		agilityTraining.reset();
+		tickEvents.clear();
 	}
 
 	@Subscribe
@@ -161,8 +198,7 @@ public class SpeedrunPlugin extends Plugin
 		{
 			// Time passes without game ticks here, so the time would be wrong.
 			statues.clear();
-			moonEvents.reset();
-			bossFights.reset();
+			forgetActivity();
 			resetRun();
 		}
 	}
@@ -187,8 +223,22 @@ public class SpeedrunPlugin extends Plugin
 	{
 		MoonsState state = readState();
 		moonEvents.update(state).forEach(this::showEvent);
-		MoonsRun.Event event = run.update(state);
+		if (run instanceof CustomRun)
+		{
+			CustomRun customRun = (CustomRun) run;
+			customRun.tick();
+			tickEvents.forEach(event -> handle(customRun.update(event)));
+		}
+		else
+		{
+			handle(moonsRun.update(state));
+		}
+		tickEvents.clear();
+		updateView();
+	}
 
+	private void handle(Run.Event event)
+	{
 		switch (event)
 		{
 			case NONE:
@@ -209,13 +259,10 @@ public class SpeedrunPlugin extends Plugin
 				break;
 		}
 
-		if (event != MoonsRun.Event.NONE)
+		if (event != Run.Event.NONE)
 		{
-			// The in-game speed task has its own timer. Logging it lets our start and end be checked against it.
-			log.debug("Moons run {} at tick {}: {}, splits {}, game timer {}", event, run.getTicks(), state, run.getSplits(),
-				client.getVarpValue(VarPlayerID.CA_PMOON_TIME));
+			log.debug("{} run {} at tick {}: splits {}", route.getName(), event, run.getTicks(), run.getSplits());
 		}
-		updateView();
 	}
 
 	@Subscribe
@@ -233,6 +280,15 @@ public class SpeedrunPlugin extends Plugin
 			&& bossFights.hit(npc.getName(), client.getTickCount()))
 		{
 			showEvent(new GameEvent(GameEvent.Category.START, npc.getName() + " fight started"));
+		}
+	}
+
+	@Subscribe
+	public void onStatChanged(StatChanged event)
+	{
+		if (event.getSkill() == Skill.AGILITY && agilityTraining.update(event.getXp(), client.getTickCount()))
+		{
+			showEvent(new GameEvent(GameEvent.Category.START, "Agility started"));
 		}
 	}
 
@@ -263,6 +319,11 @@ public class SpeedrunPlugin extends Plugin
 	private void showEvent(GameEvent event)
 	{
 		log.debug("Event: {}", event);
+		tickEvents.add(event);
+		if (recording != null && recording.size() < MAX_RECORDING)
+		{
+			recording.add(event);
+		}
 		if (isShown(event.getCategory()))
 		{
 			eventDrops.add(event, System.nanoTime());
@@ -290,7 +351,7 @@ public class SpeedrunPlugin extends Plugin
 				clientThread.invoke(() ->
 				{
 					// A run keeps the comparison it started with.
-					if (run.getPhase() == MoonsRun.Phase.WAITING)
+					if (run.getPhase() == Run.Phase.WAITING)
 					{
 						resetRun();
 					}
@@ -303,10 +364,10 @@ public class SpeedrunPlugin extends Plugin
 				preview(GameEvent.Category.STEP, "Eclipse Moon defeated");
 				break;
 			case "killCountColor":
-				preview(GameEvent.Category.KILL_COUNT, "+1 Moons of Peril KC");
+				preview(GameEvent.Category.KILL_COUNT, "Moons of Peril KC");
 				break;
 			case "lapColor":
-				preview(GameEvent.Category.LAP, "+1 Agility Course lap");
+				preview(GameEvent.Category.LAP, "Agility Course lap");
 				break;
 			case "collectionLogColor":
 				preview(GameEvent.Category.COLLECTION_LOG, "Collection log: Example item");
@@ -414,7 +475,7 @@ public class SpeedrunPlugin extends Plugin
 
 		if (config.announceFinish())
 		{
-			String message = "Moons of Peril: " + config.timeFormat().ticks(run.getTicks()) + (newBest ? " (new personal best)" : "");
+			String message = route.getName() + ": " + config.timeFormat().ticks(run.getTicks()) + (newBest ? " (new personal best)" : "");
 			client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", message, null);
 		}
 	}
@@ -427,23 +488,94 @@ public class SpeedrunPlugin extends Plugin
 		updateView();
 	}
 
+	private void loadRoutes()
+	{
+		customRoutes.clear();
+		String json = configManager.getConfiguration(SpeedrunConfig.GROUP, CUSTOM_ROUTES_KEY);
+		if (json != null)
+		{
+			try
+			{
+				Route[] saved = gson.fromJson(json, Route[].class);
+				if (saved != null)
+				{
+					Arrays.stream(saved).filter(route -> route != null && route.isValid()).forEach(customRoutes::add);
+				}
+			}
+			catch (JsonParseException e)
+			{
+				log.warn("Could not read the saved custom speedruns", e);
+			}
+		}
+
+		String selected = configManager.getConfiguration(SpeedrunConfig.GROUP, SELECTED_ROUTE_KEY);
+		setRoute(customRoutes.stream().filter(route -> route.getId().equals(selected)).findFirst().orElse(Route.MOONS));
+	}
+
+	private void setRoute(Route route)
+	{
+		this.route = route;
+		run = route.isCustom() ? new CustomRun(route) : moonsRun;
+		loadRecords();
+	}
+
+	private void selectRoute(Route route)
+	{
+		configManager.setConfiguration(SpeedrunConfig.GROUP, SELECTED_ROUTE_KEY, route.getId());
+		setRoute(route);
+	}
+
+	private void saveRoutes()
+	{
+		configManager.setConfiguration(SpeedrunConfig.GROUP, CUSTOM_ROUTES_KEY, gson.toJson(customRoutes));
+	}
+
+	private void addRoute(Route route)
+	{
+		recording = null;
+		customRoutes.add(route);
+		saveRoutes();
+		selectRoute(route);
+	}
+
+	private void deleteRoute(Route route)
+	{
+		if (customRoutes.remove(route))
+		{
+			saveRoutes();
+			configManager.unsetRSProfileConfiguration(SpeedrunConfig.GROUP, recordsKey(route));
+			selectRoute(Route.MOONS);
+		}
+	}
+
+	private void setRecording(boolean on)
+	{
+		recording = on ? new ArrayList<>() : null;
+		updateView();
+	}
+
+	private static String recordsKey(Route route)
+	{
+		return route.isCustom() ? CUSTOM_RECORDS_KEY + route.getId() : MOONS_RECORDS_KEY;
+	}
+
 	private void loadRecords()
 	{
 		records = new Records();
-		String json = configManager.getRSProfileConfiguration(SpeedrunConfig.GROUP, RECORDS_KEY);
+		String json = configManager.getRSProfileConfiguration(SpeedrunConfig.GROUP, recordsKey(route));
 		if (json != null)
 		{
 			try
 			{
 				Records saved = gson.fromJson(json, Records.class);
-				if (saved != null && saved.isValid())
+				if (saved != null && saved.isValid(route))
 				{
 					records = saved;
 				}
 			}
 			catch (JsonParseException e)
 			{
-				log.warn("Could not read the saved Moons of Peril records", e);
+				log.warn("Could not read the saved records of {}", route.getName(), e);
 			}
 		}
 		resetRun();
@@ -451,27 +583,41 @@ public class SpeedrunPlugin extends Plugin
 
 	private void saveRecords()
 	{
-		configManager.setRSProfileConfiguration(SpeedrunConfig.GROUP, RECORDS_KEY, gson.toJson(records));
+		configManager.setRSProfileConfiguration(SpeedrunConfig.GROUP, recordsKey(route), gson.toJson(records));
 	}
 
 	private void updateView()
 	{
 		DeltaGraph graph = DeltaGraph.build(run, comparison, goldSplits);
-		view = new SplitsView(run.getPhase(), run.getTicks(), System.nanoTime(),
-			SplitRows.build(run, comparison, goldSplits, config.timeFormat()), getTimerColor(graph), getPersonalBestText(),
+		view = new SplitsView(route, getRoutes(), recording == null ? null : List.copyOf(recording), run.getPhase(), run.getTicks(), System.nanoTime(),
+			SplitRows.build(run, route, comparison, goldSplits, config.timeFormat()), getTimerColor(graph), getPersonalBestText(),
 			graph, SplitRows.previousSegment(run, comparison),
-			records.getBestPossibleTime(run.getSplits(), run.getTicks(), SplitRows.remaining(run, comparison)),
+			records.getBestPossibleTime(run.getSplits(), run.getTicks(), SplitRows.remaining(run, route, comparison)),
 			config.timeFormat(), records.getHistory(config.historySize()), records.getPersonalBest());
 	}
 
 	boolean isOverlayVisible()
 	{
-		return config.showOverlay() && (run.getPhase() == MoonsRun.Phase.RUNNING || !statues.isEmpty());
+		if (!config.showOverlay())
+		{
+			return false;
+		}
+		return route.isCustom()
+			? run.getPhase() != Run.Phase.WAITING
+			: run.getPhase() == Run.Phase.RUNNING || !statues.isEmpty();
+	}
+
+	private List<Route> getRoutes()
+	{
+		List<Route> routes = new ArrayList<>();
+		routes.add(Route.MOONS);
+		routes.addAll(customRoutes);
+		return List.copyOf(routes);
 	}
 
 	private Color getTimerColor(DeltaGraph graph)
 	{
-		if (run.getPhase() == MoonsRun.Phase.WAITING)
+		if (run.getPhase() == Run.Phase.WAITING)
 		{
 			return Color.WHITE;
 		}
@@ -481,12 +627,61 @@ public class SpeedrunPlugin extends Plugin
 	private String getPersonalBestText()
 	{
 		List<Split> best = records.getPersonalBest();
-		return !records.hasPersonalBest() ? "-" : config.timeFormat().ticks(best.get(best.size() - 1).getTicks());
+		return !records.hasPersonalBest(route) ? "-" : config.timeFormat().ticks(best.get(best.size() - 1).getTicks());
 	}
 
 	@Provides
 	SpeedrunConfig provideConfig(ConfigManager configManager)
 	{
 		return configManager.getConfig(SpeedrunConfig.class);
+	}
+
+	/**
+	 * Passes the clicks in the side panel on to the client thread.
+	 */
+	private class PanelController implements SpeedrunPanel.Controller
+	{
+		@Override
+		public SplitsView getView()
+		{
+			return view;
+		}
+
+		@Override
+		public void reset()
+		{
+			clientThread.invoke(SpeedrunPlugin.this::resetRun);
+		}
+
+		@Override
+		public void openSettings()
+		{
+			SpeedrunPlugin.this.openSettings();
+		}
+
+		@Override
+		public void select(Route route)
+		{
+			clientThread.invoke(() -> selectRoute(route));
+		}
+
+		@Override
+		public void delete(Route route)
+		{
+			clientThread.invoke(() -> deleteRoute(route));
+		}
+
+		@Override
+		public void setRecording(boolean on)
+		{
+			clientThread.invoke(() -> SpeedrunPlugin.this.setRecording(on));
+		}
+
+		@Override
+		public void save(String name, List<GameEvent> events)
+		{
+			Route route = Route.custom(UUID.randomUUID().toString(), name, events);
+			clientThread.invoke(() -> addRoute(route));
+		}
 	}
 }

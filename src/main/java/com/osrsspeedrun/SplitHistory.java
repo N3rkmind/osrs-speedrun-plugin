@@ -36,7 +36,7 @@ class SplitHistory
 	{
 		for (int i = 0; i < run.size(); i++)
 		{
-			if (run.get(i).getStep() == step)
+			if (run.get(i).getStep().equals(step.getId()))
 			{
 				return SplitRows.segment(run, i);
 			}

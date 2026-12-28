@@ -83,7 +83,7 @@ public interface SpeedrunConfig extends Config
 	@ConfigItem(
 		keyName = "showStarts",
 		name = "Starts",
-		description = "Something begins, such as entering a Moon's room or your first hit on a boss.",
+		description = "Something begins, such as entering a Moon's room, your first hit on a boss or your first Agility XP.",
 		position = 11,
 		section = EVENTS
 	)

@@ -40,7 +40,7 @@ class HistoryPainter
 		List<Integer> times = history.getTimes();
 
 		graphics.setFont(FontManager.getRunescapeFont());
-		SplitsPainter.drawLeft(graphics, step.getDisplayName(), 8, 16, Color.WHITE);
+		SplitsPainter.drawLeft(graphics, SplitsPainter.fit(graphics, step.getName(), width - 80), 8, 16, Color.WHITE);
 		graphics.setFont(FontManager.getRunescapeSmallFont());
 		if (times.isEmpty())
 		{

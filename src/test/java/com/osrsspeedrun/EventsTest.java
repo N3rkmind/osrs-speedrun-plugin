@@ -16,7 +16,9 @@ public class EventsTest
 {
 	private static void assertEvent(GameEvent.Category category, String text, String message)
 	{
-		assertEquals(new GameEvent(category, text), ChatEvents.parse(message));
+		GameEvent event = ChatEvents.parse(message);
+		assertEquals(category, event.getCategory());
+		assertEquals(text, event.getText());
 	}
 
 	@Test
@@ -93,6 +95,20 @@ public class EventsTest
 		fights.died("Hespori");
 		assertTrue(fights.hit("Hespori", 60));
 		assertTrue(fights.hit("Hespori", 500));
+	}
+
+	@Test
+	public void startsAgilityOnceButIgnoresTheXpLoadedAtLogin()
+	{
+		AgilityTraining training = new AgilityTraining();
+		assertFalse(training.update(5000, 10));
+		assertTrue(training.update(5010, 20));
+		assertFalse(training.update(5010, 21));
+		assertFalse(training.update(5020, 30));
+		assertTrue(training.update(5030, 200));
+
+		training.reset();
+		assertFalse(training.update(6000, 210));
 	}
 
 	@Test

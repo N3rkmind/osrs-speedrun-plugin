@@ -47,7 +47,7 @@ class DeltaGraph
 		return points.isEmpty() ? 0 : points.get(points.size() - 1).getDelta();
 	}
 
-	static DeltaGraph build(MoonsRun run, List<Split> comparison, Set<Step> goldSplits)
+	static DeltaGraph build(Run run, List<Split> comparison, Set<String> goldSplits)
 	{
 		if (comparison.isEmpty())
 		{
@@ -64,7 +64,7 @@ class DeltaGraph
 			points.add(new Point(split.getTicks(), delta, goldSplits.contains(split.getStep()), false));
 		}
 
-		if (run.getPhase() == MoonsRun.Phase.RUNNING && splits.size() < comparison.size())
+		if (run.getPhase() == Run.Phase.RUNNING && splits.size() < comparison.size())
 		{
 			// Until the next split is late, there is no telling whether time was gained, so the gap stays as it was.
 			int late = run.getTicks() - comparison.get(splits.size()).getTicks();

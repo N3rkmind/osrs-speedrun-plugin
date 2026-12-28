@@ -1,62 +1,23 @@
 package com.osrsspeedrun;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.EnumMap;
-import java.util.List;
 import java.util.Map;
-import lombok.Getter;
 
 /**
  * Follows one Moons of Peril run from the state of the game on each tick.
  */
-class MoonsRun
+class MoonsRun extends Run
 {
-	enum Phase
-	{
-		WAITING,
-		RUNNING,
-		FINISHED
-	}
-
-	enum Event
-	{
-		NONE,
-		STARTED,
-		SPLIT,
-		FINISHED,
-		CANCELLED
-	}
-
-	@Getter
-	private Phase phase = Phase.WAITING;
-	@Getter
-	private int ticks;
-	private final List<Split> splits = new ArrayList<>();
 	private final Map<Moon, Integer> killsAtStart = new EnumMap<>(Moon.class);
 
 	// A run can only start by walking into a boss room, so the player must first be seen outside with no Moon defeated.
 	private boolean armed;
 	private boolean defeatedFlagSeen;
 
-	List<Split> getSplits()
-	{
-		return Collections.unmodifiableList(splits);
-	}
-
-	boolean isDone(Step step)
-	{
-		return splits.stream().anyMatch(split -> split.getStep() == step);
-	}
-
-	/**
-	 * Forgets the current run. The next one starts at the next entry into a boss room.
-	 */
+	@Override
 	void reset()
 	{
-		phase = Phase.WAITING;
-		ticks = 0;
-		splits.clear();
+		super.reset();
 		killsAtStart.clear();
 		armed = false;
 		defeatedFlagSeen = false;
@@ -102,7 +63,7 @@ class MoonsRun
 			boolean killed = state.getKills().getOrDefault(moon, 0) > killsAtStart.getOrDefault(moon, 0);
 			if (!isDone(moon.getStep()) && (killed || state.getDefeated().contains(moon)))
 			{
-				splits.add(new Split(moon.getStep(), ticks));
+				splits.add(new Split(moon.getStep().getId(), ticks));
 				split = true;
 			}
 		}
@@ -116,7 +77,7 @@ class MoonsRun
 			// The game clears its progress when the Lunar Chest is opened.
 			if (splits.size() == Moon.values().length)
 			{
-				splits.add(new Split(Step.CHEST, ticks));
+				splits.add(new Split(Step.CHEST.getId(), ticks));
 				phase = Phase.FINISHED;
 				armed = false;
 				return Event.FINISHED;

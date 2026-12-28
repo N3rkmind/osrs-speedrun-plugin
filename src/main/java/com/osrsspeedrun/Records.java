@@ -7,7 +7,7 @@ import java.util.Map;
 import javax.annotation.Nullable;
 
 /**
- * The best run and the fastest segments of one account. Saved as JSON, so renaming a field loses saved records.
+ * The best run and the fastest segments of one account on one route. Saved as JSON, so renaming a field loses saved records.
  */
 class Records
 {
@@ -44,11 +44,11 @@ class Records
 	}
 
 	/**
-	 * @return whether there is a best time for a whole run, chest included
+	 * @return whether the best run has a time for every step of the route
 	 */
-	boolean hasPersonalBest()
+	boolean hasPersonalBest(Route route)
 	{
-		return personalBest.size() == Step.values().length;
+		return personalBest.size() == route.getSteps().size();
 	}
 
 	/**
@@ -80,7 +80,7 @@ class Records
 		int time = splits.isEmpty() ? 0 : last(splits);
 		for (int i = 0; i < remaining.size(); i++)
 		{
-			Integer best = bestSegments.get(segmentKey(splits.size() + i, remaining.get(i)));
+			Integer best = bestSegments.get(segmentKey(splits.size() + i, remaining.get(i).getId()));
 			if (best == null)
 			{
 				return null;
@@ -91,10 +91,10 @@ class Records
 		return time;
 	}
 
-	private static String segmentKey(int position, Step step)
+	private static String segmentKey(int position, String step)
 	{
 		// Only the first segment has no travel from another room, so each position has its own record.
-		return position + ":" + step.name();
+		return position + ":" + step;
 	}
 
 	/**
@@ -107,7 +107,7 @@ class Records
 		{
 			history.remove(0);
 		}
-		if (hasPersonalBest() && last(personalBest) <= last(splits))
+		if (personalBest.size() == splits.size() && last(personalBest) <= last(splits))
 		{
 			return false;
 		}
@@ -116,21 +116,21 @@ class Records
 	}
 
 	/**
-	 * @return whether data read from the config can be used
+	 * @return whether data read from the config can be used for this route
 	 */
-	boolean isValid()
+	boolean isValid(Route route)
 	{
 		return personalBest != null
 			&& bestSegments != null
 			&& history != null
-			&& areValid(personalBest)
-			&& history.stream().allMatch(run -> run != null && areValid(run));
+			&& areValid(personalBest, route)
+			&& history.stream().allMatch(run -> run != null && areValid(run, route));
 	}
 
-	private static boolean areValid(List<Split> splits)
+	private static boolean areValid(List<Split> splits, Route route)
 	{
-		return splits.size() <= Step.values().length
-			&& splits.stream().allMatch(split -> split != null && split.getStep() != null);
+		return splits.size() <= route.getSteps().size()
+			&& splits.stream().allMatch(split -> split != null && route.getStep(split.getStep()) != null);
 	}
 
 	private static int last(List<Split> splits)
