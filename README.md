@@ -32,7 +32,7 @@ Your speedruns are shared by your accounts, and each account has its own records
 
 ## Event messages
 
-Short messages rise on the screen, like XP drops. Click **Settings** in the side panel to choose the color of each kind or turn it off:
+Short messages rise under the timer, like XP drops. Click **Settings** in the side panel to turn them all off with **Show event messages**, or to choose the color of each kind or turn it off. Hidden events still count for your splits.
 
 - **Starts** (orange): entering a Moon's room, your first hit on a boss, or your first Agility XP after a break of a minute. Bosses are recognized by the game's boss health bar.
 - **Steps** (blue): part of an activity, such as one Moon defeated.

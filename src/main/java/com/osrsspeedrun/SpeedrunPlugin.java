@@ -97,9 +97,6 @@ public class SpeedrunPlugin extends Plugin
 	@Inject
 	private SplitsOverlay overlay;
 
-	@Inject
-	private EventDropsOverlay eventDropsOverlay;
-
 	@Getter
 	private final EventDrops eventDrops = new EventDrops();
 	private final MoonEvents moonEvents = new MoonEvents();
@@ -135,7 +132,6 @@ public class SpeedrunPlugin extends Plugin
 	{
 		overlay.addMenuEntry(MenuAction.RUNELITE_OVERLAY, "Reset", "Speedrun Splits", entry -> resetRun());
 		overlayManager.add(overlay);
-		overlayManager.add(eventDropsOverlay);
 
 		SpeedrunPanel panel = new SpeedrunPanel(new PanelController());
 		navButton = NavigationButton.builder()
@@ -154,7 +150,6 @@ public class SpeedrunPlugin extends Plugin
 		clientToolbar.removeNavigation(navButton);
 		navButton = null;
 		overlayManager.remove(overlay);
-		overlayManager.remove(eventDropsOverlay);
 		overlay.removeMenuEntry(MenuAction.RUNELITE_OVERLAY, "Reset", "Speedrun Splits");
 		clientThread.invoke(() ->
 		{
@@ -324,7 +319,7 @@ public class SpeedrunPlugin extends Plugin
 		{
 			recording.add(event);
 		}
-		if (isShown(event.getCategory()))
+		if (config.showEvents() && isShown(event.getCategory()))
 		{
 			eventDrops.add(event, System.nanoTime());
 		}
@@ -346,6 +341,12 @@ public class SpeedrunPlugin extends Plugin
 			case "timeFormat":
 			case "historySize":
 				clientThread.invoke(this::updateView);
+				break;
+			case "showEvents":
+				if (!config.showEvents())
+				{
+					clientThread.invoke(eventDrops::clear);
+				}
 				break;
 			case "comparison":
 				clientThread.invoke(() ->

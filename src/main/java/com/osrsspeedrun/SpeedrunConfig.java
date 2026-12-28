@@ -81,6 +81,18 @@ public interface SpeedrunConfig extends Config
 	String EVENTS = "events";
 
 	@ConfigItem(
+		keyName = "showEvents",
+		name = "Show event messages",
+		description = "Turns all of these messages on or off. Events are still followed when it is off, so your splits keep working.",
+		position = 10,
+		section = EVENTS
+	)
+	default boolean showEvents()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "showStarts",
 		name = "Starts",
 		description = "Something begins, such as entering a Moon's room, your first hit on a boss or your first Agility XP.",
