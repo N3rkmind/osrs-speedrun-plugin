@@ -2,6 +2,7 @@ package com.osrsspeedrun;
 
 import java.awt.Color;
 import java.util.List;
+import java.util.Map;
 import javax.annotation.Nullable;
 import lombok.Value;
 import net.runelite.api.Constants;
@@ -12,12 +13,14 @@ import net.runelite.api.Constants;
 @Value
 class SplitsView
 {
-	static final SplitsView EMPTY = new SplitsView(Route.MOONS, List.of(Route.MOONS), null, Run.Phase.WAITING, 0, 0, List.of(), List.of(), List.of(), "", Color.WHITE, Look.Preset.CLASSIC.look, null, 0, null, Color.WHITE, "-",
+	static final SplitsView EMPTY = new SplitsView(Route.MOONS, List.of(Route.MOONS), Map.of(), null, Run.Phase.WAITING, 0, 0, List.of(), List.of(), List.of(), "", Color.WHITE, Look.Preset.CLASSIC.look, null, 0, null, Color.WHITE, "-",
 		DeltaGraph.EMPTY, null, null, null, TimeFormat.TIME, List.of(), List.of());
 
 	Route route;
 	/** Every route that can be chosen. */
 	List<Route> routes;
+	/** The best time of each route that has one, in ticks, by the id of the route. */
+	Map<String, Integer> personalBests;
 	/** What happened since the recording of a new route began, or null if none is being recorded. */
 	@Nullable
 	List<GameEvent> recording;

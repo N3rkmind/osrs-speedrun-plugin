@@ -2,11 +2,11 @@
 
 A RuneLite plugin that times activities automatically and shows the splits live, in the style of LiveSplit.
 
-The timer is in the RuneLite sidebar: click the stopwatch icon. It is also shown over the game, which can be turned off in the settings.
+Click the stopwatch icon in the RuneLite sidebar and choose a speedrun. Only the chosen one is timed. It is also shown over the game, which can be turned off in the settings.
 
 ## Looks
 
-Click one of the small pictures at the top of the side panel:
+Click the gear in the side panel, then one of the small pictures:
 
 - **Simple:** the time, your personal best and the current split.
 - **Classic:** the splits, and a graph of how far ahead or behind you are. This is the look you start with.
@@ -43,15 +43,15 @@ To cancel a run by hand, click **Reset run** in the side panel.
 
 ## Your own speedruns
 
-Click **New speedrun** in the side panel and do your run once. Every event below appears in a list as it happens. Give the run a name, keep the events you want and click **Save**: the first event starts the timer, and the others are the splits, in that order.
+Click the **New speedrun** tile in the side panel and do your run once. Every event below appears in a list as it happens. Give the run a name, keep the events you want and click **Save**: the first event starts the timer, and the others are the splits, in that order.
 
-Choose which speedrun to time in the list at the top of the panel. Only that one is timed. Other events during a run are ignored, and the same start again before the first split starts the timer over. The run used to make the list is not saved as a time. Logging out or hopping worlds cancels a run, as in the Moons of Peril, but not the making of a new one.
+Your speedrun then has its own tile, with the icon of its boss or skill when there is one. Other events during a run are ignored, and the same start again before the first split starts the timer over. The run used to make the list is not saved as a time. Logging out or hopping worlds cancels a run, as in the Moons of Peril, but not the making of a new one.
 
 Your speedruns are shared by your accounts, and each account has its own records.
 
 ## Event messages
 
-Short messages rise under the timer, like XP drops. Click **Settings** in the side panel to turn them all off with **Show event messages**, or to choose the color of each kind or turn it off. Hidden events still count for your splits.
+Short messages rise under the timer, like XP drops. Click the gear in the side panel, then **All settings**, to turn them all off with **Show event messages**, or to choose the color of each kind or turn it off. Hidden events still count for your splits.
 
 - **Starts** (orange): entering a Moon's room, your first hit on a boss, or your first Agility XP after a break of a minute. Bosses are recognized by the game's boss health bar.
 - **Steps** (blue): part of an activity, such as one Moon defeated.

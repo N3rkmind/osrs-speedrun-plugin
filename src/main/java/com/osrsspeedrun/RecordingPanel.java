@@ -20,7 +20,6 @@ import net.runelite.client.ui.FontManager;
  */
 class RecordingPanel extends JPanel
 {
-	private final SpeedrunPanel.Controller controller;
 	private final JTextField name = new JTextField();
 	private final JPanel list = new JPanel(new DynamicGridLayout(0, 1, 0, 2));
 	private final JButton save = new JButton("Save");
@@ -31,7 +30,6 @@ class RecordingPanel extends JPanel
 	RecordingPanel(SpeedrunPanel.Controller controller)
 	{
 		super(new BorderLayout(0, 8));
-		this.controller = controller;
 		setOpaque(false);
 
 		JTextArea help = new JTextArea("Do your run once. Each event appears below. Keep the ones you want: "

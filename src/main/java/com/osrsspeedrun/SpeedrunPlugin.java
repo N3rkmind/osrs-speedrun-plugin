@@ -4,18 +4,22 @@ import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import com.google.inject.Provides;
 import java.awt.Color;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 import javax.inject.Inject;
+import javax.swing.SwingUtilities;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.ChatMessageType;
@@ -44,6 +48,8 @@ import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.events.OverlayMenuClicked;
 import net.runelite.client.events.ProfileChanged;
 import net.runelite.client.events.RuneScapeProfileChanged;
+import net.runelite.client.game.SpriteManager;
+import net.runelite.client.hiscore.HiscoreSkill;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.ClientToolbar;
@@ -99,6 +105,9 @@ public class SpeedrunPlugin extends Plugin
 	@Inject
 	private SplitsOverlay overlay;
 
+	@Inject
+	private SpriteManager spriteManager;
+
 	@Getter
 	private final EventDrops eventDrops = new EventDrops();
 	private final MoonEvents moonEvents = new MoonEvents();
@@ -109,6 +118,7 @@ public class SpeedrunPlugin extends Plugin
 
 	private final MoonsRun moonsRun = new MoonsRun();
 	private final List<Route> customRoutes = new ArrayList<>();
+	private final Map<String, Integer> personalBests = new HashMap<>();
 	private Route route = Route.MOONS;
 
 	// The run of the chosen route: moonsRun, or a CustomRun.
@@ -502,6 +512,7 @@ public class SpeedrunPlugin extends Plugin
 			? config.timeFormat().delta(run.getTicks() - best.get(best.size() - 1).getTicks()) + " vs personal best"
 			: "First full run";
 		boolean newBest = records.addRun(run.getSplits());
+		personalBests.put(route.getId(), lastTicks(records.getPersonalBest()));
 		saveRecords();
 		finish = new Finish(System.nanoTime(), newBest, detail);
 
@@ -603,7 +614,26 @@ public class SpeedrunPlugin extends Plugin
 
 	private void loadRecords()
 	{
-		records = new Records();
+		records = readRecords(route);
+		personalBests.clear();
+		for (Route each : getRoutes())
+		{
+			Records saved = each.equals(route) ? records : readRecords(each);
+			if (saved.hasPersonalBest(each))
+			{
+				personalBests.put(each.getId(), lastTicks(saved.getPersonalBest()));
+			}
+		}
+		resetRun();
+	}
+
+	private static int lastTicks(List<Split> splits)
+	{
+		return splits.get(splits.size() - 1).getTicks();
+	}
+
+	private Records readRecords(Route route)
+	{
 		String json = configManager.getRSProfileConfiguration(SpeedrunConfig.GROUP, recordsKey(route));
 		if (json != null)
 		{
@@ -612,7 +642,7 @@ public class SpeedrunPlugin extends Plugin
 				Records saved = gson.fromJson(json, Records.class);
 				if (saved != null && saved.isValid(route))
 				{
-					records = saved;
+					return saved;
 				}
 			}
 			catch (JsonParseException e)
@@ -620,7 +650,7 @@ public class SpeedrunPlugin extends Plugin
 				log.warn("Could not read the saved records of {}", route.getName(), e);
 			}
 		}
-		resetRun();
+		return new Records();
 	}
 
 	private void saveRecords()
@@ -707,7 +737,7 @@ public class SpeedrunPlugin extends Plugin
 		List<Split> splits = run.getSplits();
 		int splitStart = splits.isEmpty() ? 0 : splits.get(splits.size() - 1).getTicks();
 		List<Step> order = rows.stream().map(SplitRow::getStep).collect(Collectors.toList());
-		view = new SplitsView(route, getRoutes(), recording == null ? null : List.copyOf(recording), run.getPhase(), run.getTicks(), System.nanoTime(),
+		view = new SplitsView(route, getRoutes(), Map.copyOf(personalBests), recording == null ? null : List.copyOf(recording), run.getPhase(), run.getTicks(), System.nanoTime(),
 			rows, List.copyOf(splits), List.copyOf(comparison), comparisonName, comparisonColor, getLook(), customLook, splitStart, SplitRows.currentSegment(run, comparison), getTimerColor(graph), getPersonalBestText(),
 			graph, SplitRows.previousSegment(run, comparison),
 			records.getBestPossibleTime(run.getSplits(), run.getTicks(), SplitRows.remaining(run, route, comparison)),
@@ -822,6 +852,19 @@ public class SpeedrunPlugin extends Plugin
 		public void setRecording(boolean on)
 		{
 			clientThread.invoke(() -> SpeedrunPlugin.this.setRecording(on));
+		}
+
+		@Override
+		public void loadPicture(Route route, Consumer<BufferedImage> onLoaded)
+		{
+			HiscoreSkill skill = RoutePictures.find(route);
+			if (skill == null)
+			{
+				onLoaded.accept(ImageUtil.loadImageResource(SpeedrunPlugin.class, "panel_icon.png"));
+				return;
+			}
+			spriteManager.getSpriteAsync(skill.getSpriteId(), 0, (Consumer<BufferedImage>) picture ->
+				SwingUtilities.invokeLater(() -> onLoaded.accept(picture)));
 		}
 
 		@Override
