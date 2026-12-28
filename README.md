@@ -35,6 +35,8 @@ There are two graphs, which can be shown together or one at a time, both drawn a
 
 The side panel also shows the time gained or lost in the previous segment, the best time still possible with your fastest segments, and the sum of best: the time of a run made only of your fastest segments.
 
+During a run, the side panel opens the split you are on by itself, with your time so far: green while it is under your average, then red. This can be turned off in the settings.
+
 Click a split in the side panel to see how long it took in your last 5 finished runs. Higher is faster, and the dashed lines are your personal best (gold), which is always kept, and your average (blue). The number of runs can be changed in the settings, for this and for the average.
 
 When a run ends, a short animation plays over the game, with gold and confetti for a personal best, and the timer stays for 20 seconds. The settings can turn the animation off or change how long the timer stays.

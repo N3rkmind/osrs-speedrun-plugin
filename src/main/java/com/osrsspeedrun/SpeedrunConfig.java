@@ -55,6 +55,16 @@ public interface SpeedrunConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "openCurrentSplit",
+		name = "Open the current split",
+		description = "During a run, the side panel shows the average, personal best and last runs of the split you are on."
+	)
+	default boolean openCurrentSplit()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "announceFinish",
 		name = "Final time in chat",
 		description = "Show your final time in the chatbox when a run ends. Only you can see it."

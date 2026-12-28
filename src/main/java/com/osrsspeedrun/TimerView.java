@@ -11,7 +11,7 @@ import java.util.Set;
 import javax.swing.JComponent;
 
 /**
- * The timer in the side panel. Clicking a split shows its last runs.
+ * The timer in the side panel. It shows the last runs of the split being done, or of the one that was clicked.
  */
 class TimerView extends JComponent
 {
@@ -19,6 +19,9 @@ class TimerView extends JComponent
 
 	// The step whose last runs are shown, or null.
 	private Step selected;
+
+	// The step being done when the view was last shown, or null.
+	private Step current;
 
 	TimerView()
 	{
@@ -52,6 +55,7 @@ class TimerView extends JComponent
 		if (!shown.getRoute().equals(view.getRoute()))
 		{
 			selected = null;
+			current = null;
 			revalidate();
 		}
 		else if (shown.getRows().size() != view.getRows().size() || !shown.getLook().equals(view.getLook()))
@@ -59,6 +63,15 @@ class TimerView extends JComponent
 			revalidate();
 		}
 		shown = view;
+
+		Step next = view.getRows().stream().filter(SplitRow::isCurrent).map(SplitRow::getStep).findFirst().orElse(null);
+		// Only when the split changes, so that a click on another one is respected until then.
+		if (next != null && !next.equals(current) && view.isOpenCurrentSplit())
+		{
+			selected = next;
+			revalidate();
+		}
+		current = next;
 		repaint();
 	}
 
@@ -90,7 +103,7 @@ class TimerView extends JComponent
 		else
 		{
 			SplitHistory history = SplitHistory.of(selected, shown.getHistory(), shown.getPersonalBestSplits());
-			HistoryPainter.paint(copy, selected, history, shown.getFormat(), getWidth());
+			HistoryPainter.paint(copy, selected, history, shown, selected.equals(current), getWidth());
 		}
 		copy.dispose();
 	}

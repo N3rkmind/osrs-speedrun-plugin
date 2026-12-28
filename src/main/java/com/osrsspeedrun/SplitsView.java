@@ -14,7 +14,7 @@ import net.runelite.api.Constants;
 class SplitsView
 {
 	static final SplitsView EMPTY = new SplitsView(Route.MOONS, List.of(Route.MOONS), Map.of(), null, Run.Phase.WAITING, 0, 0, List.of(), List.of(), List.of(), "", Color.WHITE, Look.Preset.CLASSIC.look, null, 0, null, Color.WHITE, "-",
-		DeltaGraph.EMPTY, null, null, null, TimeFormat.TIME, List.of(), List.of());
+		DeltaGraph.EMPTY, null, null, null, TimeFormat.TIME, List.of(), List.of(), true);
 
 	Route route;
 	/** Every route that can be chosen. */
@@ -59,6 +59,8 @@ class SplitsView
 	List<List<Split>> history;
 	/** The splits of the best run, empty if there is none. */
 	List<Split> personalBestSplits;
+	/** Whether the side panel opens the split being done by itself. */
+	boolean openCurrentSplit;
 
 	/**
 	 * The time to display. Between two game ticks it follows the real clock, so that it moves smoothly.

@@ -771,7 +771,7 @@ public class SpeedrunPlugin extends Plugin
 			rows, List.copyOf(splits), List.copyOf(comparison), comparisonName, comparisonColor, getLook(), customLook, splitStart, SplitRows.currentSegment(run, comparison), getTimerColor(graph), getPersonalBestText(),
 			graph, SplitRows.previousSegment(run, comparison),
 			records.getBestPossibleTime(run.getSplits(), run.getTicks(), SplitRows.remaining(run, route, comparison)),
-			records.getSumOfBest(order), config.timeFormat(), records.getHistory(config.historySize()), records.getPersonalBest());
+			records.getSumOfBest(order), config.timeFormat(), records.getHistory(config.historySize()), records.getPersonalBest(), config.openCurrentSplit());
 	}
 
 	/**

@@ -35,21 +35,30 @@ class HistoryPainter
 		SplitsPainter.drawLeft(graphics, hint, x, 15, SplitsPainter.DIMMED);
 	}
 
-	static void paint(Graphics2D graphics, Step step, SplitHistory history, TimeFormat format, int width)
+	static void paint(Graphics2D graphics, Step step, SplitHistory history, SplitsView view, boolean current, int width)
 	{
+		TimeFormat format = view.getFormat();
 		background(graphics, width, HEIGHT);
 		List<Integer> times = history.getTimes();
 
 		graphics.setFont(FontManager.getRunescapeFont());
 		SplitsPainter.drawLeft(graphics, SplitsPainter.fit(graphics, step.getName(), width - 80), 8, 16, Color.WHITE);
 		graphics.setFont(FontManager.getRunescapeSmallFont());
+		if (current)
+		{
+			boolean slow = !times.isEmpty() && view.getTicks() - view.getSplitStart() > history.getAverage();
+			SplitsPainter.drawRight(graphics, "Now " + format.elapsedSplit(view), width - 8, 16, slow ? SplitsPainter.BEHIND : SplitsPainter.AHEAD);
+		}
 		if (times.isEmpty())
 		{
 			SplitsPainter.drawLeft(graphics, "No finished run yet", 8, 34, SplitsPainter.DIMMED);
 			return;
 		}
-		String count = times.size() == 1 ? "Last run" : "Last " + times.size() + " runs";
-		SplitsPainter.drawRight(graphics, count, width - 8, 16, SplitsPainter.DIMMED);
+		if (!current)
+		{
+			String count = times.size() == 1 ? "Last run" : "Last " + times.size() + " runs";
+			SplitsPainter.drawRight(graphics, count, width - 8, 16, SplitsPainter.DIMMED);
+		}
 		SplitsPainter.drawRight(graphics, "Average " + format.ticks(history.getAverage()), width - 8, 30, SplitsPainter.AVERAGE);
 
 		int[] x = new int[times.size()];
