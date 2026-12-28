@@ -16,6 +16,9 @@ class ChatEvents
 	private static final Pattern COMPLETION_COUNT = Pattern.compile("^Your completion count for (?<name>.+?) is: ?(?<count>[\\d,]+)");
 	private static final Pattern COLLECTION_LOG = Pattern.compile("^New item added to your collection log: (?<item>.+?)\\.?$");
 
+	/** The name of the event when the Lunar Chest is opened. */
+	static final String MOONS_KC = "Moons of Peril KC";
+
 	private static final String LAP = " lap";
 	private static final Pattern COUNTED_WORD = Pattern.compile(" (?:kill|completion)$");
 
@@ -52,7 +55,7 @@ class ChatEvents
 		}
 
 		// The three Moons are one boss, and it counts when the chest is opened.
-		String activity = name.equals("Lunar Chest") ? "Moons of Peril" : COUNTED_WORD.matcher(name).replaceFirst("");
-		return new GameEvent(GameEvent.Category.KILL_COUNT, activity + " KC", count);
+		String event = name.equals("Lunar Chest") ? MOONS_KC : COUNTED_WORD.matcher(name).replaceFirst("") + " KC";
+		return new GameEvent(GameEvent.Category.KILL_COUNT, event, count);
 	}
 }

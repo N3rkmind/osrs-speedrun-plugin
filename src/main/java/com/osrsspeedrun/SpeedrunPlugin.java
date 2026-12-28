@@ -69,6 +69,7 @@ public class SpeedrunPlugin extends Plugin
 	private static final String MOONS_RECORDS_KEY = "moonsOfPerilRecords";
 	private static final String CUSTOM_RECORDS_KEY = "customRecords_";
 	private static final String CUSTOM_ROUTES_KEY = "customRoutes";
+	private static final String KNOWN_EVENTS_KEY = "knownEvents";
 	private static final String CUSTOM_LOOK_KEY = "customLook";
 	private static final String SELECTED_ROUTE_KEY = "selectedRoute";
 
@@ -126,6 +127,7 @@ public class SpeedrunPlugin extends Plugin
 
 	// What happened since the recording of a new route began, or null.
 	private List<GameEvent> recording;
+	private final KnownEvents knownEvents = new KnownEvents();
 
 	private final Set<GameObject> statues = new HashSet<>();
 	private volatile Finish finish;
@@ -334,9 +336,10 @@ public class SpeedrunPlugin extends Plugin
 	{
 		log.debug("Event: {}", event);
 		tickEvents.add(event);
-		if (recording != null && recording.size() < MAX_RECORDING)
+		addToRecording(event);
+		if (knownEvents.add(event))
 		{
-			recording.add(event);
+			configManager.setConfiguration(SpeedrunConfig.GROUP, KNOWN_EVENTS_KEY, gson.toJson(knownEvents.getSeen()));
 		}
 		if (config.showEvents() && isShown(event.getCategory()))
 		{
@@ -543,6 +546,7 @@ public class SpeedrunPlugin extends Plugin
 	private void loadRoutes()
 	{
 		loadCustomLook();
+		loadKnownEvents();
 		customRoutes.clear();
 		String json = configManager.getConfiguration(SpeedrunConfig.GROUP, CUSTOM_ROUTES_KEY);
 		if (json != null)
@@ -598,6 +602,14 @@ public class SpeedrunPlugin extends Plugin
 			saveRoutes();
 			configManager.unsetRSProfileConfiguration(SpeedrunConfig.GROUP, recordsKey(route));
 			selectRoute(Route.MOONS);
+		}
+	}
+
+	private void addToRecording(GameEvent event)
+	{
+		if (recording != null && recording.size() < MAX_RECORDING)
+		{
+			recording.add(event);
 		}
 	}
 
@@ -707,6 +719,24 @@ public class SpeedrunPlugin extends Plugin
 	private void setShown(String key, boolean shown)
 	{
 		configManager.setConfiguration(SpeedrunConfig.GROUP, key, shown);
+	}
+
+	private void loadKnownEvents()
+	{
+		GameEvent[] saved = null;
+		String json = configManager.getConfiguration(SpeedrunConfig.GROUP, KNOWN_EVENTS_KEY);
+		if (json != null)
+		{
+			try
+			{
+				saved = gson.fromJson(json, GameEvent[].class);
+			}
+			catch (JsonParseException e)
+			{
+				log.warn("Could not read the saved events", e);
+			}
+		}
+		knownEvents.load(saved == null ? List.of() : Arrays.asList(saved));
 	}
 
 	private void loadCustomLook()
@@ -858,6 +888,22 @@ public class SpeedrunPlugin extends Plugin
 		public void setRecording(boolean on)
 		{
 			clientThread.invoke(() -> SpeedrunPlugin.this.setRecording(on));
+		}
+
+		@Override
+		public List<GameEvent> getSeenEvents()
+		{
+			return knownEvents.getSeen();
+		}
+
+		@Override
+		public void addToRecording(GameEvent event)
+		{
+			clientThread.invoke(() ->
+			{
+				SpeedrunPlugin.this.addToRecording(event);
+				updateView();
+			});
 		}
 
 		@Override

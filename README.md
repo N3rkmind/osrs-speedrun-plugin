@@ -43,7 +43,7 @@ To cancel a run by hand, click **Reset run** in the side panel.
 
 ## Your own speedruns
 
-Click the **New speedrun** tile in the side panel and do your run once. Every event below appears in a list as it happens. Give the run a name, keep the events you want and click **Save**: the first event starts the timer, and the others are the splits, in that order.
+Click the **New speedrun** tile in the side panel and do your run once. Every event below appears in a list as it happens. Give the run a name, keep the events you want and click **Save**. To make one without playing, click **+ Add an event** and choose among the Moons of Peril events and those you have seen before. The first event starts the timer, and the others are the splits, in that order.
 
 Your speedrun then has its own tile, with the icon of its boss or skill when there is one. Other events during a run are ignored, and the same start again before the first split starts the timer over. The run used to make the list is not saved as a time. Logging out or hopping worlds cancels a run, as in the Moons of Peril, but not the making of a new one.
 

@@ -7,7 +7,10 @@ import java.util.List;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
+import javax.swing.JMenu;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import net.runelite.client.ui.ColorScheme;
@@ -21,30 +24,41 @@ class RecordingPanel extends JPanel
 {
 	private final JTextField name = new JTextField();
 	private final JPanel list = new JPanel(new DynamicGridLayout(0, 1, 0, 2));
+	private final JButton add = new JButton("+ Add an event");
 	private final JButton save = new JButton("Save");
 	/** Says what is still needed before the route can be saved. */
 	private final JTextArea missing = createText("", SplitsPainter.GOLD);
 
+	private final SpeedrunPanel.Controller controller;
 	private final List<GameEvent> events = new ArrayList<>();
+	/** Events picked from the menu that are not in the recording yet. */
+	private final List<GameEvent> picked = new ArrayList<>();
 	private final List<JCheckBox> boxes = new ArrayList<>();
 
 	RecordingPanel(SpeedrunPanel.Controller controller)
 	{
 		super(new BorderLayout(0, 8));
+		this.controller = controller;
 		setOpaque(false);
 
 		JPanel header = new JPanel(new BorderLayout(0, 8));
 		header.setOpaque(false);
 		header.add(new PageHeader("New speedrun", () -> controller.setRecording(false)), BorderLayout.NORTH);
-		header.add(createText("Do your run once, now. What happens in the game is added below. Uncheck what you do not want.",
+		header.add(createText("Do your run once, or add its events yourself. The first one starts the timer, and the others are your splits.",
 			ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.CENTER);
 		add(header, BorderLayout.NORTH);
 
 		list.setOpaque(false);
 		// At the top, so that a short list does not stretch.
-		JPanel top = new JPanel(new BorderLayout());
+		JPanel top = new JPanel(new BorderLayout(0, 6));
 		top.setOpaque(false);
 		top.add(list, BorderLayout.NORTH);
+		JPanel addRow = new JPanel(new BorderLayout());
+		addRow.setOpaque(false);
+		add.setFocusable(false);
+		add.addActionListener(e -> createMenu().show(add, 0, add.getHeight()));
+		addRow.add(add, BorderLayout.NORTH);
+		top.add(addRow, BorderLayout.CENTER);
 		add(top, BorderLayout.CENTER);
 
 		save.setFocusable(false);
@@ -78,10 +92,39 @@ class RecordingPanel extends JPanel
 		return area;
 	}
 
+	private JPopupMenu createMenu()
+	{
+		JPopupMenu menu = new JPopupMenu();
+		menu.add(createSubmenu("Moons of Peril", KnownEvents.getMoonEvents()));
+		List<GameEvent> seen = controller.getSeenEvents();
+		if (!seen.isEmpty())
+		{
+			menu.add(createSubmenu("Seen before", seen));
+		}
+		return menu;
+	}
+
+	private JMenu createSubmenu(String title, List<GameEvent> choices)
+	{
+		JMenu submenu = new JMenu(title);
+		for (GameEvent event : choices)
+		{
+			JMenuItem item = new JMenuItem(event.getName());
+			item.addActionListener(e ->
+			{
+				picked.add(event);
+				controller.addToRecording(event);
+			});
+			submenu.add(item);
+		}
+		return submenu;
+	}
+
 	void clear()
 	{
 		name.setText("");
 		events.clear();
+		picked.clear();
 		boxes.clear();
 		list.removeAll();
 	}
@@ -93,7 +136,7 @@ class RecordingPanel extends JPanel
 	{
 		for (GameEvent event : recording.subList(events.size(), recording.size()))
 		{
-			JCheckBox box = new JCheckBox(event.getName(), isUsuallyKept(event));
+			JCheckBox box = new JCheckBox(event.getName(), picked.remove(event) || isUsuallyKept(event));
 			box.setToolTipText(event.getName());
 			box.setForeground(Color.WHITE);
 			box.setOpaque(false);
@@ -140,7 +183,7 @@ class RecordingPanel extends JPanel
 	{
 		if (kept == 0)
 		{
-			return "Waiting for something to happen in the game: a boss fight, a kill, a lap...";
+			return "Play, or add an event, to choose what starts the timer.";
 		}
 		if (kept == 1)
 		{

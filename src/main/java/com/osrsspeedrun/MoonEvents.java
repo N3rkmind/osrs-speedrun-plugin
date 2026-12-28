@@ -33,21 +33,36 @@ class MoonEvents
 		{
 			if (room != null && room != previous.getRoom() && !previous.isInCombat())
 			{
-				events.add(new GameEvent(GameEvent.Category.START, room.getStep().getName() + " room entered"));
+				events.add(roomEntered(room));
 			}
 			if (state.isInCombat() && !previous.isInCombat() && lastRoom != null)
 			{
-				events.add(new GameEvent(GameEvent.Category.START, lastRoom.getStep().getName() + " fight started"));
+				events.add(fightStarted(lastRoom));
 			}
 			for (Moon moon : Moon.values())
 			{
 				if (state.getKills().get(moon) == previous.getKills().get(moon) + 1)
 				{
-					events.add(new GameEvent(GameEvent.Category.STEP, moon.getStep().getName() + " defeated"));
+					events.add(defeated(moon));
 				}
 			}
 		}
 		previous = state;
 		return events;
+	}
+
+	static GameEvent roomEntered(Moon moon)
+	{
+		return new GameEvent(GameEvent.Category.START, moon.getStep().getName() + " room entered");
+	}
+
+	static GameEvent fightStarted(Moon moon)
+	{
+		return new GameEvent(GameEvent.Category.START, moon.getStep().getName() + " fight started");
+	}
+
+	static GameEvent defeated(Moon moon)
+	{
+		return new GameEvent(GameEvent.Category.STEP, moon.getStep().getName() + " defeated");
 	}
 }

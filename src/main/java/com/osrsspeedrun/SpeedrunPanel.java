@@ -43,6 +43,12 @@ class SpeedrunPanel extends PluginPanel
 
 		void setRecording(boolean on);
 
+		/** The events that happened before, outside of the Moons of Peril. */
+		List<GameEvent> getSeenEvents();
+
+		/** Adds an event to the recording as if it had just happened. */
+		void addToRecording(GameEvent event);
+
 		/** Saves a new route made of these events, the first of which starts the timer. */
 		void save(String name, List<GameEvent> events);
 
