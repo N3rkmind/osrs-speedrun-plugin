@@ -31,8 +31,11 @@ class SplitHistory
 		return new SplitHistory(List.copyOf(times), timeOf(step, personalBest));
 	}
 
+	/**
+	 * @return how long this step took on its own, or null if this run does not have it
+	 */
 	@Nullable
-	private static Integer timeOf(Step step, List<Split> run)
+	static Integer timeOf(Step step, List<Split> run)
 	{
 		for (int i = 0; i < run.size(); i++)
 		{

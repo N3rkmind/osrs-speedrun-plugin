@@ -10,7 +10,7 @@ import lombok.experimental.UtilityClass;
 import net.runelite.client.ui.FontManager;
 
 /**
- * Draws the timer and its splits, for both the overlay and the side panel.
+ * Draws the timer and its splits as they are shown over the game.
  */
 @UtilityClass
 class SplitsPainter
@@ -54,16 +54,6 @@ class SplitsPainter
 			default:
 				return ROW_HEIGHT;
 		}
-	}
-
-	/**
-	 * @return the step whose row is at this height when every section is shown, or null
-	 */
-	@Nullable
-	static Step stepAt(SplitsView view, int y)
-	{
-		int row = Math.floorDiv(y - HEADER_HEIGHT, ROW_HEIGHT);
-		return row >= 0 && row < view.getRows().size() ? view.getRows().get(row).getStep() : null;
 	}
 
 	static void paint(Graphics2D graphics, SplitsView view, int width, Set<Section> sections)

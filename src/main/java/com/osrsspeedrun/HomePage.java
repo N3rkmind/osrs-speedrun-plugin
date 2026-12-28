@@ -1,13 +1,11 @@
 package com.osrsspeedrun;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.GridLayout;
 import java.util.List;
 import java.util.Map;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 
 /**
@@ -35,11 +33,11 @@ class HomePage extends JPanel
 
 		JLabel title = new JLabel("Speedrun Splits");
 		title.setFont(FontManager.getRunescapeBoldFont());
-		title.setForeground(Color.WHITE);
+		title.setForeground(Stone.ORANGE);
 
 		JLabel question = new JLabel("Which speedrun today?");
 		question.setFont(FontManager.getRunescapeFont());
-		question.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+		question.setForeground(Stone.DIMMED);
 
 		JPanel header = new JPanel(new BorderLayout(0, 8));
 		header.setOpaque(false);

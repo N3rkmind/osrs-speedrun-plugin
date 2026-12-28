@@ -27,11 +27,10 @@ class Icons
 
 	static JButton button(ImageIcon icon, String tooltip, Runnable onClick)
 	{
-		JButton button = new JButton(icon);
+		JButton button = Stone.button("", onClick);
+		button.setIcon(icon);
 		button.setToolTipText(tooltip);
 		button.setPreferredSize(new Dimension(30, 28));
-		button.setFocusable(false);
-		button.addActionListener(e -> onClick.run());
 		return button;
 	}
 
@@ -68,7 +67,7 @@ class Icons
 	{
 		Graphics2D graphics = image.createGraphics();
 		graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		graphics.setColor(new Color(0xD8D8DC));
+		graphics.setColor(new Color(0xFF981F));
 		return graphics;
 	}
 }

@@ -33,15 +33,15 @@ There are two graphs, which can be shown together or one at a time, both drawn a
 - **Ghost curve:** how long each split took on its own, higher is faster. The faint curve is the run you compare with, shown in full from the start. The white dot is the current split: it sinks as time passes, and once it is below the ghost that split is late.
 - **Ahead or behind:** how the total gap changes during the run. The middle line is the run you compare with: above it you are ahead, below it you are behind.
 
-The side panel also shows the time gained or lost in the previous segment, the best time still possible with your fastest segments, and the sum of best: the time of a run made only of your fastest segments.
+The timer over the game can also show the time gained or lost in the previous segment, the best time still possible with your fastest segments, and the sum of best: the time of a run made only of your fastest segments. The side panel shows the last two.
 
-During a run, the side panel opens the split you are on by itself, with your time so far: green while it is under your average, then red. This can be turned off in the settings.
+In the side panel, one split is shown in large: how long it has taken, what is left to match your personal best, and a bar with your personal best (gold) and average (blue). During a run it is the split you are on, which can be turned off in the settings. Click another split in the strip above to see that one.
 
-Click a split in the side panel to see how long it took in your last 5 finished runs. Higher is faster, and the dashed lines are your personal best (gold), which is always kept, and your average (blue). The number of runs can be changed in the settings, for this and for the average.
+The graph below shows how long that split took in your last 5 finished runs. Higher is faster, and the dashed lines are your personal best (gold), which is always kept, and your average (blue). The number of runs can be changed in the settings, for this and for the average.
 
 When a run ends, a short animation plays over the game, with gold and confetti for a personal best, and the timer stays for 20 seconds. The settings can turn the animation off or change how long the timer stays.
 
-To cancel a run by hand, click **Reset run** in the side panel.
+To cancel a run by hand, click **Stop run** in the side panel.
 
 ## Your own speedruns
 

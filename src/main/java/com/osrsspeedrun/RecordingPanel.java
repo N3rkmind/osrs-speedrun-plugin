@@ -13,7 +13,6 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.ui.FontManager;
 
@@ -24,8 +23,8 @@ class RecordingPanel extends JPanel
 {
 	private final JTextField name = new JTextField();
 	private final JPanel list = new JPanel(new DynamicGridLayout(0, 1, 0, 2));
-	private final JButton add = new JButton("+ Add an event");
-	private final JButton save = new JButton("Save");
+	private final JButton add = Stone.button("+ Add an event", this::openMenu);
+	private final JButton save = Stone.button("Save", this::save);
 	/** Says what is still needed before the route can be saved. */
 	private final JTextArea missing = createText("", SplitsPainter.GOLD);
 
@@ -45,7 +44,7 @@ class RecordingPanel extends JPanel
 		header.setOpaque(false);
 		header.add(new PageHeader("New speedrun", () -> controller.setRecording(false)), BorderLayout.NORTH);
 		header.add(createText("Do your run once, or add its events yourself. The first one starts the timer, and the others are your splits.",
-			ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.CENTER);
+			Stone.DIMMED), BorderLayout.CENTER);
 		add(header, BorderLayout.NORTH);
 
 		list.setOpaque(false);
@@ -55,17 +54,17 @@ class RecordingPanel extends JPanel
 		top.add(list, BorderLayout.NORTH);
 		JPanel addRow = new JPanel(new BorderLayout());
 		addRow.setOpaque(false);
-		add.setFocusable(false);
-		add.addActionListener(e -> createMenu().show(add, 0, add.getHeight()));
 		addRow.add(add, BorderLayout.NORTH);
 		top.add(addRow, BorderLayout.CENTER);
 		add(top, BorderLayout.CENTER);
 
-		save.setFocusable(false);
-		save.addActionListener(e -> controller.save(name.getText().trim(), getKept()));
 
 		JLabel nameLabel = new JLabel("Name");
+		nameLabel.setFont(FontManager.getRunescapeFont());
 		nameLabel.setForeground(Color.WHITE);
+		name.setBackground(Stone.GROOVE);
+		name.setForeground(Color.WHITE);
+		name.setCaretColor(Color.WHITE);
 		JPanel nameRow = new JPanel(new BorderLayout(8, 0));
 		nameRow.setOpaque(false);
 		nameRow.add(nameLabel, BorderLayout.WEST);
@@ -90,6 +89,16 @@ class RecordingPanel extends JPanel
 		area.setFont(FontManager.getRunescapeSmallFont());
 		area.setForeground(color);
 		return area;
+	}
+
+	private void openMenu()
+	{
+		createMenu().show(add, 0, add.getHeight());
+	}
+
+	private void save()
+	{
+		controller.save(name.getText().trim(), getKept());
 	}
 
 	private JPopupMenu createMenu()
@@ -138,6 +147,7 @@ class RecordingPanel extends JPanel
 		{
 			JCheckBox box = new JCheckBox(event.getName(), picked.remove(event) || isUsuallyKept(event));
 			box.setToolTipText(event.getName());
+			box.setFont(FontManager.getRunescapeFont());
 			box.setForeground(Color.WHITE);
 			box.setOpaque(false);
 			box.setFocusable(false);

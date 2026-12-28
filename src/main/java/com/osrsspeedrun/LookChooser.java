@@ -37,7 +37,7 @@ class LookChooser extends JPanel
 		setOpaque(false);
 		JLabel title = new JLabel("Look");
 		title.setFont(FontManager.getRunescapeSmallFont());
-		title.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+		title.setForeground(Stone.DIMMED);
 		add(title, BorderLayout.NORTH);
 
 		JPanel row = new JPanel(new GridLayout(1, 0, 4, 0));

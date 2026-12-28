@@ -13,7 +13,6 @@ import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import javax.annotation.Nullable;
 import javax.swing.JComponent;
-import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 
 /**
@@ -23,7 +22,6 @@ class RouteTile extends JComponent
 {
 	private static final int SIZE = 102;
 	private static final int PICTURE_SIZE = 76;
-	private static final Color TILE = new Color(0x1B1B20);
 	private static final Color HOVER = new Color(255, 255, 255, 18);
 
 	@Nullable
@@ -87,8 +85,7 @@ class RouteTile extends JComponent
 		Graphics2D graphics = (Graphics2D) g.create();
 		int width = getWidth();
 		int height = getHeight();
-		graphics.setColor(TILE);
-		graphics.fillRect(0, 0, width, height);
+		Stone.paintHero(graphics, 0, 0, width, height);
 
 		if (name == null)
 		{
@@ -97,8 +94,8 @@ class RouteTile extends JComponent
 		else
 		{
 			paintPicture(graphics, width);
-			graphics.setPaint(new GradientPaint(0, height / 2f - 10, new Color(0, 0, 0, 0), 0, height - 24, new Color(0, 0, 0, 215)));
-			graphics.fillRect(0, 0, width, height);
+			graphics.setPaint(new GradientPaint(0, height / 2f - 10, new Color(21, 17, 11, 0), 0, height - 24, new Color(21, 17, 11, 225)));
+			graphics.fillRect(2, 2, width - 4, height - 4);
 			graphics.setFont(FontManager.getRunescapeBoldFont());
 			paintName(graphics, width - 12, height - 21);
 			graphics.setFont(FontManager.getRunescapeSmallFont());
@@ -110,8 +107,12 @@ class RouteTile extends JComponent
 			graphics.setColor(HOVER);
 			graphics.fillRect(0, 0, width, height);
 		}
-		graphics.setColor(selected ? ColorScheme.BRAND_ORANGE : SplitsPainter.SEPARATOR);
-		graphics.drawRect(0, 0, width - 1, height - 1);
+		if (selected)
+		{
+			graphics.setColor(Stone.ORANGE);
+			graphics.drawRect(0, 0, width - 1, height - 1);
+			graphics.drawRect(1, 1, width - 3, height - 3);
+		}
 		graphics.dispose();
 	}
 
@@ -152,7 +153,7 @@ class RouteTile extends JComponent
 	{
 		int x = width / 2;
 		int y = height / 2 - 12;
-		graphics.setColor(SplitsPainter.DIMMED);
+		graphics.setColor(Stone.ORANGE);
 		graphics.setStroke(new BasicStroke(3));
 		graphics.drawLine(x - 12, y, x + 12, y);
 		graphics.drawLine(x, y - 12, x, y + 12);

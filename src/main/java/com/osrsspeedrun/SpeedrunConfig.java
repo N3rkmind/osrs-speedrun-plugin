@@ -108,7 +108,7 @@ public interface SpeedrunConfig extends Config
 
 	@ConfigSection(
 		name = "What the timer shows",
-		description = "Fine tuning of the look chosen in the side panel. The side panel always shows the title and the splits too.",
+		description = "Fine tuning of the look chosen in the side panel, for the timer over the game.",
 		position = 5,
 		closedByDefault = true
 	)

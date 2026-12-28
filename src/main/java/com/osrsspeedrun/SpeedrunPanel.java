@@ -1,7 +1,6 @@
 package com.osrsspeedrun;
 
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.function.Consumer;
@@ -11,7 +10,6 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.Timer;
-import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
 
@@ -64,12 +62,13 @@ class SpeedrunPanel extends PluginPanel
 	private final JPanel settings = new JPanel(new BorderLayout(0, 8));
 	private final RecordingPanel recordingPanel;
 
-	private final TimerView timerView = new TimerView();
-	private final TimerView preview = new TimerView();
+	private final FocusView focus = new FocusView();
+	private final OverlayPreview preview = new OverlayPreview();
 	private final LookChooser looks;
 	private final JLabel status = new JLabel();
-	private final JButton reset = new JButton("Reset run");
-	private final JButton delete = new JButton("Delete this speedrun");
+	private final PageHeader timerHeader = new PageHeader("", this::openHome);
+	private final JButton reset = Stone.redButton("Stop run", this::stopOrReset);
+	private final JButton delete = Stone.button("Delete this speedrun", this::confirmDelete);
 	private final Timer refresh = new Timer(REFRESH_MILLIS, e -> refresh());
 
 	private JPanel page;
@@ -79,6 +78,9 @@ class SpeedrunPanel extends PluginPanel
 	{
 		this.controller = controller;
 		setLayout(new BorderLayout());
+		setBackground(Stone.BACKGROUND);
+		// The part below the panel when it is shorter than the window.
+		getScrollPane().getViewport().getView().setBackground(Stone.BACKGROUND);
 
 		home = new HomePage(controller, () -> open(settings), () -> open(timer));
 		recordingPanel = new RecordingPanel(controller);
@@ -92,11 +94,7 @@ class SpeedrunPanel extends PluginPanel
 	private void buildTimer()
 	{
 		status.setFont(FontManager.getRunescapeSmallFont());
-		status.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-		reset.setFocusable(false);
-		reset.addActionListener(e -> stopOrReset());
-		delete.setFocusable(false);
-		delete.addActionListener(e -> confirmDelete());
+		status.setForeground(Stone.DIMMED);
 
 		JPanel footer = new JPanel(new BorderLayout(0, 8));
 		footer.setOpaque(false);
@@ -105,18 +103,14 @@ class SpeedrunPanel extends PluginPanel
 		footer.add(delete, BorderLayout.SOUTH);
 
 		timer.setOpaque(false);
-		timer.add(new PageHeader("All speedruns", this::openHome), BorderLayout.NORTH);
-		timer.add(timerView, BorderLayout.CENTER);
+		timer.add(timerHeader, BorderLayout.NORTH);
+		timer.add(focus, BorderLayout.CENTER);
 		timer.add(footer, BorderLayout.SOUTH);
 	}
 
 	private void buildSettings()
 	{
-		JButton all = new JButton("All settings");
-		all.setFont(FontManager.getRunescapeBoldFont());
-		all.setPreferredSize(new Dimension(0, 40));
-		all.setFocusable(false);
-		all.addActionListener(e -> controller.openSettings());
+		JButton all = Stone.button("All settings", controller::openSettings);
 
 		JPanel top = new JPanel(new BorderLayout(0, 8));
 		top.setOpaque(false);
@@ -191,11 +185,12 @@ class SpeedrunPanel extends PluginPanel
 		choosePage(current);
 		home.show(current);
 		looks.show(current.getLook(), current.getCustomLook());
-		timerView.show(current);
+		timerHeader.setTitle(current.getRoute().getName());
+		focus.show(current);
 		preview.show(current);
 		status.setText(describe(current));
 		reset.setText(current.getPhase() == Run.Phase.RUNNING ? "Stop run" : "Reset run");
-		reset.setEnabled(current.getPhase() != Run.Phase.WAITING);
+		reset.setVisible(current.getPhase() != Run.Phase.WAITING);
 		delete.setVisible(current.getRoute().isCustom());
 	}
 
