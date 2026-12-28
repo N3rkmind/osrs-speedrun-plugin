@@ -1,2 +1,19 @@
-# Example
-An example greeter plugin
+# Speedrun Splits
+
+A RuneLite plugin that times activities automatically and shows the splits live, in the style of LiveSplit.
+
+## Moons of Peril
+
+- **Start:** when you enter the first boss room (the room with the statue), with none of the three Moons defeated yet. Gathering supplies before that does not count.
+- **Splits:** one per Moon, in whatever order you defeat them.
+- **End:** when the third Moon is defeated. Opening the Lunar Chest is not timed.
+- **Next run:** open the Lunar Chest, then enter a boss room again.
+- **Cancelled runs:** logging out, hopping worlds, losing the connection, or opening the chest before all three Moons are defeated. Dying does not stop the timer.
+
+Each split is compared with the same split of your personal best: green is ahead, red is behind, and gold is your fastest segment so far. Records are saved separately for each account.
+
+To cancel a run by hand, hold Shift, right-click the overlay and choose **Reset**.
+
+## Development
+
+Run the test client with `./gradlew run`, and the unit tests with `./gradlew test`.
