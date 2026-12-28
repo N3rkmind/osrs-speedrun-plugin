@@ -2,7 +2,6 @@ package com.osrsspeedrun;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.GridLayout;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JButton;
@@ -23,6 +22,8 @@ class RecordingPanel extends JPanel
 	private final JTextField name = new JTextField();
 	private final JPanel list = new JPanel(new DynamicGridLayout(0, 1, 0, 2));
 	private final JButton save = new JButton("Save");
+	/** Says what is still needed before the route can be saved. */
+	private final JTextArea missing = createText("", SplitsPainter.GOLD);
 
 	private final List<GameEvent> events = new ArrayList<>();
 	private final List<JCheckBox> boxes = new ArrayList<>();
@@ -32,27 +33,11 @@ class RecordingPanel extends JPanel
 		super(new BorderLayout(0, 8));
 		setOpaque(false);
 
-		JTextArea help = new JTextArea("Do your run once. Each event appears below. Keep the ones you want: "
-			+ "the first starts the timer, and the others are your splits, in this order.");
-		help.setLineWrap(true);
-		help.setWrapStyleWord(true);
-		help.setEditable(false);
-		help.setFocusable(false);
-		help.setOpaque(false);
-		help.setFont(FontManager.getRunescapeSmallFont());
-		help.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-
-		JLabel nameLabel = new JLabel("Name");
-		nameLabel.setForeground(Color.WHITE);
-		JPanel nameRow = new JPanel(new BorderLayout(8, 0));
-		nameRow.setOpaque(false);
-		nameRow.add(nameLabel, BorderLayout.WEST);
-		nameRow.add(name, BorderLayout.CENTER);
-
 		JPanel header = new JPanel(new BorderLayout(0, 8));
 		header.setOpaque(false);
-		header.add(help, BorderLayout.NORTH);
-		header.add(nameRow, BorderLayout.SOUTH);
+		header.add(new PageHeader("New speedrun", () -> controller.setRecording(false)), BorderLayout.NORTH);
+		header.add(createText("Do your run once, now. What happens in the game is added below. Uncheck what you do not want.",
+			ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.CENTER);
 		add(header, BorderLayout.NORTH);
 
 		list.setOpaque(false);
@@ -64,15 +49,33 @@ class RecordingPanel extends JPanel
 
 		save.setFocusable(false);
 		save.addActionListener(e -> controller.save(name.getText().trim(), getKept()));
-		JButton cancel = new JButton("Cancel");
-		cancel.setFocusable(false);
-		cancel.addActionListener(e -> controller.setRecording(false));
 
-		JPanel buttons = new JPanel(new GridLayout(1, 2, 8, 0));
-		buttons.setOpaque(false);
-		buttons.add(cancel);
-		buttons.add(save);
-		add(buttons, BorderLayout.SOUTH);
+		JLabel nameLabel = new JLabel("Name");
+		nameLabel.setForeground(Color.WHITE);
+		JPanel nameRow = new JPanel(new BorderLayout(8, 0));
+		nameRow.setOpaque(false);
+		nameRow.add(nameLabel, BorderLayout.WEST);
+		nameRow.add(name, BorderLayout.CENTER);
+
+		JPanel footer = new JPanel(new BorderLayout(0, 8));
+		footer.setOpaque(false);
+		footer.add(nameRow, BorderLayout.NORTH);
+		footer.add(missing, BorderLayout.CENTER);
+		footer.add(save, BorderLayout.SOUTH);
+		add(footer, BorderLayout.SOUTH);
+	}
+
+	private static JTextArea createText(String text, Color color)
+	{
+		JTextArea area = new JTextArea(text);
+		area.setLineWrap(true);
+		area.setWrapStyleWord(true);
+		area.setEditable(false);
+		area.setFocusable(false);
+		area.setOpaque(false);
+		area.setFont(FontManager.getRunescapeSmallFont());
+		area.setForeground(color);
+		return area;
 	}
 
 	void clear()
@@ -100,7 +103,50 @@ class RecordingPanel extends JPanel
 			list.add(box);
 			revalidate();
 		}
-		save.setEnabled(!name.getText().trim().isEmpty() && getKept().size() >= 2);
+		nameEvents();
+
+		String text = describeMissing(getKept().size(), name.getText().trim());
+		if (!text.equals(missing.getText()))
+		{
+			missing.setText(text);
+			revalidate();
+		}
+		save.setEnabled(text.isEmpty());
+	}
+
+	/** Writes what each kept event does in the new route in front of its name. */
+	private void nameEvents()
+	{
+		int kept = 0;
+		for (int i = 0; i < events.size(); i++)
+		{
+			String text = events.get(i).getName();
+			if (boxes.get(i).isSelected())
+			{
+				text = (kept == 0 ? "Start: " : kept + ". ") + text;
+				kept++;
+			}
+			if (!text.equals(boxes.get(i).getText()))
+			{
+				boxes.get(i).setText(text);
+			}
+		}
+	}
+
+	/**
+	 * @return what the player still has to do before saving, or an empty text if nothing is missing
+	 */
+	static String describeMissing(int kept, String name)
+	{
+		if (kept == 0)
+		{
+			return "Waiting for something to happen in the game: a boss fight, a kill, a lap...";
+		}
+		if (kept == 1)
+		{
+			return "That starts the timer. Now one more is needed, to be the end.";
+		}
+		return name.isEmpty() ? "Give it a name to save it." : "";
 	}
 
 	private boolean isUsuallyKept(GameEvent event)

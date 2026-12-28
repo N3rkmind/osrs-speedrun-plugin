@@ -745,11 +745,11 @@ public class SpeedrunPlugin extends Plugin
 	}
 
 	/**
-	 * @return whether a run is being timed or its result is still shown
+	 * @return whether a run is being timed or recorded, or its result is still shown
 	 */
 	boolean isTiming()
 	{
-		return view.getPhase() == Run.Phase.RUNNING || getFinish() != null;
+		return view.getPhase() == Run.Phase.RUNNING || view.getRecording() != null && !view.getRecording().isEmpty() || getFinish() != null;
 	}
 
 	boolean isOverlayVisible()
