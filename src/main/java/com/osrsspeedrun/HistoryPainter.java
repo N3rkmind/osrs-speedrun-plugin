@@ -21,6 +21,7 @@ class HistoryPainter
 	private static final int GRAPH_BOTTOM = HEIGHT - 12;
 	private static final int SIDE = 24;
 	private static final Color PERSONAL_BEST_LINE = new Color(255, 210, 63, 150);
+	private static final Color AVERAGE_LINE = new Color(156, 201, 255, 130);
 
 	// With more runs than this, only the best and the latest times fit.
 	private static final int MAX_LABELS = 6;
@@ -49,7 +50,7 @@ class HistoryPainter
 		}
 		String count = times.size() == 1 ? "Last run" : "Last " + times.size() + " runs";
 		SplitsPainter.drawRight(graphics, count, width - 8, 16, SplitsPainter.DIMMED);
-		SplitsPainter.drawRight(graphics, "Average " + format.ticks(history.getAverage()), width - 8, 30, SplitsPainter.DIMMED);
+		SplitsPainter.drawRight(graphics, "Average " + format.ticks(history.getAverage()), width - 8, 30, SplitsPainter.AVERAGE);
 
 		int[] x = new int[times.size()];
 		int[] y = new int[times.size()];
@@ -59,10 +60,11 @@ class HistoryPainter
 		if (personalBest != null)
 		{
 			SplitsPainter.drawLeft(graphics, "PB " + format.ticks(personalBest), 8, 30, SplitsPainter.GOLD);
-			int line = height(personalBest, fastest, slowest);
-			graphics.setColor(PERSONAL_BEST_LINE);
-			graphics.setStroke(new BasicStroke(1, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10, new float[]{4, 4}, 0));
-			graphics.drawLine(0, line, width - 1, line);
+			paintLine(graphics, height(personalBest, fastest, slowest), PERSONAL_BEST_LINE, width);
+		}
+		if (times.size() > 1)
+		{
+			paintLine(graphics, height(history.getAverage(), fastest, slowest), AVERAGE_LINE, width);
 		}
 
 		for (int i = 0; i < times.size(); i++)
@@ -95,6 +97,13 @@ class HistoryPainter
 				SplitsPainter.drawLeft(graphics, label, left, y[i] - 6, best ? SplitsPainter.GOLD : Color.WHITE);
 			}
 		}
+	}
+
+	private static void paintLine(Graphics2D graphics, int y, Color color, int width)
+	{
+		graphics.setColor(color);
+		graphics.setStroke(new BasicStroke(1, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10, new float[]{4, 4}, 0));
+		graphics.drawLine(0, y, width - 1, y);
 	}
 
 	private static int height(int time, int fastest, int slowest)

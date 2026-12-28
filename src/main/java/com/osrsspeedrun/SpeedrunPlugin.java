@@ -123,6 +123,8 @@ public class SpeedrunPlugin extends Plugin
 
 	// The splits to compare with, chosen when the run starts, so a new record is still compared with the old one.
 	private List<Split> comparison = new ArrayList<>();
+	private String comparisonName = "";
+	private Color comparisonColor = Color.WHITE;
 
 	@Getter
 	private volatile SplitsView view = SplitsView.EMPTY;
@@ -243,7 +245,7 @@ public class SpeedrunPlugin extends Plugin
 			case STARTED:
 				finish = null;
 				goldSplits.clear();
-				comparison = records.getComparison(config.comparison(), config.historySize());
+				chooseComparison();
 				break;
 			case SPLIT:
 				saveNewSegments();
@@ -343,6 +345,7 @@ public class SpeedrunPlugin extends Plugin
 		{
 			case "timeFormat":
 			case "splitTimes":
+			case "graphType":
 				clientThread.invoke(this::updateView);
 				break;
 			case "showEvents":
@@ -508,8 +511,16 @@ public class SpeedrunPlugin extends Plugin
 		finish = null;
 		run.reset();
 		goldSplits.clear();
-		comparison = records.getComparison(config.comparison(), config.historySize());
+		chooseComparison();
 		updateView();
+	}
+
+	private void chooseComparison()
+	{
+		comparison = records.getComparison(config.comparison(), config.historySize());
+		ComparisonSource source = records.getHistory(1).isEmpty() ? ComparisonSource.PERSONAL_BEST : config.comparison();
+		comparisonName = source.getShortName();
+		comparisonColor = source == ComparisonSource.PERSONAL_BEST ? SplitsPainter.GOLD : SplitsPainter.AVERAGE;
 	}
 
 	private void loadRoutes()
@@ -618,7 +629,7 @@ public class SpeedrunPlugin extends Plugin
 		int splitStart = splits.isEmpty() ? 0 : splits.get(splits.size() - 1).getTicks();
 		List<Step> order = rows.stream().map(SplitRow::getStep).collect(Collectors.toList());
 		view = new SplitsView(route, getRoutes(), recording == null ? null : List.copyOf(recording), run.getPhase(), run.getTicks(), System.nanoTime(),
-			rows, splitStart, SplitRows.currentSegment(run, comparison), getTimerColor(graph), getPersonalBestText(),
+			rows, List.copyOf(splits), List.copyOf(comparison), comparisonName, comparisonColor, config.graphType(), splitStart, SplitRows.currentSegment(run, comparison), getTimerColor(graph), getPersonalBestText(),
 			graph, SplitRows.previousSegment(run, comparison),
 			records.getBestPossibleTime(run.getSplits(), run.getTicks(), SplitRows.remaining(run, route, comparison)),
 			records.getSumOfBest(order), config.timeFormat(), records.getHistory(config.historySize()), records.getPersonalBest());

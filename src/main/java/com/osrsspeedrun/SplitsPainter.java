@@ -18,6 +18,7 @@ class SplitsPainter
 	static final Color AHEAD = new Color(0x3DDC6B);
 	static final Color BEHIND = new Color(0xFF5A4F);
 	static final Color GOLD = new Color(0xFFD23F);
+	static final Color AVERAGE = new Color(0x9CC9FF);
 
 	static final Color BACKGROUND = new Color(18, 18, 22, 215);
 	private static final Color CURRENT_ROW = new Color(46, 88, 160, 190);
@@ -48,7 +49,7 @@ class SplitsPainter
 			case PERSONAL_BEST:
 				return sections.contains(Section.TIMER) ? 0 : ROW_HEIGHT;
 			case GRAPH:
-				return GraphPainter.HEIGHT;
+				return view.getGraphType() == GraphType.GAP ? GraphPainter.HEIGHT : CurvePainter.HEIGHT;
 			default:
 				return ROW_HEIGHT;
 		}
@@ -122,7 +123,14 @@ class SplitsPainter
 				drawCurrentSplit(graphics, view, width);
 				break;
 			case GRAPH:
-				GraphPainter.paint((Graphics2D) graphics.create(), view.getGraph(), width);
+				if (view.getGraphType() == GraphType.GAP)
+				{
+					GraphPainter.paint((Graphics2D) graphics.create(), view, width);
+				}
+				else
+				{
+					CurvePainter.paint((Graphics2D) graphics.create(), view, width);
+				}
 				break;
 			case PREVIOUS_SEGMENT:
 				Integer previous = view.getPreviousSegment();

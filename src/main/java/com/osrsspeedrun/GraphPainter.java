@@ -20,8 +20,9 @@ class GraphPainter
 	private static final Color BEHIND_AREA = new Color(255, 90, 79, 32);
 	private static final Color BASELINE = new Color(255, 255, 255, 120);
 
-	static void paint(Graphics2D graphics, DeltaGraph graph, int width)
+	static void paint(Graphics2D graphics, SplitsView view, int width)
 	{
+		DeltaGraph graph = view.getGraph();
 		int middle = HEIGHT / 2;
 		graphics.setColor(SplitsPainter.BACKGROUND);
 		graphics.fillRect(0, 0, width, HEIGHT);
@@ -61,6 +62,8 @@ class GraphPainter
 		}
 		graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
 
+		// The run compared with is the middle line itself.
+		SplitsPainter.drawRight(graphics, view.getComparisonName(), width - 3, middle - 3, view.getComparisonColor());
 		SplitsPainter.drawLeft(graphics, "Ahead", 4, 13, SplitsPainter.DIMMED);
 		SplitsPainter.drawLeft(graphics, "Behind", 4, HEIGHT - 4, SplitsPainter.DIMMED);
 	}

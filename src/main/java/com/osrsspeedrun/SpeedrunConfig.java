@@ -55,6 +55,16 @@ public interface SpeedrunConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "graphType",
+		name = "Graph type",
+		description = "Ghost curve: how long each split took, over the curve of the run you compare with. Ahead or behind: your gap to that run."
+	)
+	default GraphType graphType()
+	{
+		return GraphType.CURVE;
+	}
+
+	@ConfigItem(
 		keyName = "announceFinish",
 		name = "Final time in chat",
 		description = "Show your final time in the chatbox when a run ends. Only you can see it."
@@ -168,7 +178,7 @@ public interface SpeedrunConfig extends Config
 	@ConfigItem(
 		keyName = "showGraph",
 		name = "Graph",
-		description = "How far ahead or behind you are during the run.",
+		description = "Your run against the one you compare with. Choose the graph type above.",
 		position = 11,
 		section = OVERLAY
 	)

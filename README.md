@@ -18,9 +18,14 @@ Under the time, a second timer shows how long the current split has taken on its
 
 Times are counted in game ticks (0.6 seconds each), and the settings let you show them as ticks instead of minutes and seconds.
 
-The graph shows how the gap changes during the run. The middle line is the run you compare with: above it you are ahead, below it you are behind. The side panel also shows the time gained or lost in the previous segment, the best time still possible with your fastest segments, and the sum of best: the time of a run made only of your fastest segments.
+There are two graphs to choose from in the settings, both drawn against the run you compare with (personal best, last run or average):
 
-Click a split in the side panel to see how long it took in your last 5 finished runs. Higher is faster, and the dashed line is your personal best, which is always kept. The number of runs can be changed in the settings, for this and for the average.
+- **Ghost curve:** how long each split took on its own, higher is faster. The faint curve is the run you compare with, shown in full from the start. The white dot is the current split: it sinks as time passes, and once it is below the ghost that split is late.
+- **Ahead or behind:** how the total gap changes during the run. The middle line is the run you compare with: above it you are ahead, below it you are behind.
+
+The side panel also shows the time gained or lost in the previous segment, the best time still possible with your fastest segments, and the sum of best: the time of a run made only of your fastest segments.
+
+Click a split in the side panel to see how long it took in your last 5 finished runs. Higher is faster, and the dashed lines are your personal best (gold), which is always kept, and your average (blue). The number of runs can be changed in the settings, for this and for the average.
 
 When a run ends, a short animation plays over the game, with gold and confetti for a personal best, and the timer stays for 20 seconds. The settings can turn the animation off or change how long the timer stays.
 
