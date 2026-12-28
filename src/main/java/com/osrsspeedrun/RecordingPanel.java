@@ -43,7 +43,7 @@ class RecordingPanel extends JPanel
 		JPanel header = new JPanel(new BorderLayout(0, 8));
 		header.setOpaque(false);
 		header.add(new PageHeader("New speedrun", () -> controller.setRecording(false)), BorderLayout.NORTH);
-		header.add(createText("Do your run once, or add its events yourself. The first one starts the timer, and the others are your splits.",
+		header.add(createText("Do your run once, or add its events yourself. For a course, begin at its first obstacle and do one lap.",
 			Stone.DIMMED), BorderLayout.CENTER);
 		add(header, BorderLayout.NORTH);
 
@@ -118,7 +118,7 @@ class RecordingPanel extends JPanel
 		JMenu submenu = new JMenu(title);
 		for (GameEvent event : choices)
 		{
-			JMenuItem item = new JMenuItem(event.getName());
+			JMenuItem item = new JMenuItem(event.getLabel());
 			item.addActionListener(e ->
 			{
 				picked.add(event);
@@ -146,12 +146,13 @@ class RecordingPanel extends JPanel
 		for (GameEvent event : recording.subList(events.size(), recording.size()))
 		{
 			JCheckBox box = new JCheckBox(event.getName(), picked.remove(event) || isUsuallyKept(event));
-			box.setToolTipText(event.getName());
+			box.setToolTipText(event.getLabel());
 			box.setFont(FontManager.getRunescapeFont());
 			box.setForeground(Color.WHITE);
 			box.setOpaque(false);
 			box.setFocusable(false);
 			events.add(event);
+			suggestName(event);
 			boxes.add(box);
 			list.add(box);
 			revalidate();
@@ -170,13 +171,15 @@ class RecordingPanel extends JPanel
 	/** Writes what each kept event does in the new route in front of its name. */
 	private void nameEvents()
 	{
+		int count = getKept().size();
 		int kept = 0;
 		for (int i = 0; i < events.size(); i++)
 		{
-			String text = events.get(i).getName();
+			// The full name of a lap does not fit, and is in the tooltip.
+			String text = events.get(i).getCategory() == GameEvent.Category.LAP ? "End of lap" : events.get(i).getName();
 			if (boxes.get(i).isSelected())
 			{
-				text = (kept == 0 ? "Start: " : kept + ". ") + text;
+				text = (kept == 0 ? "Start: " : kept == count - 1 ? "Finish: " : kept + ". ") + text;
 				kept++;
 			}
 			if (!text.equals(boxes.get(i).getText()))
@@ -200,6 +203,15 @@ class RecordingPanel extends JPanel
 			return "That starts the timer. Now one more is needed, to be the end.";
 		}
 		return name.isEmpty() ? "Give it a name to save it." : "";
+	}
+
+	private void suggestName(GameEvent event)
+	{
+		if (name.getText().isEmpty()
+			&& (event.getCategory() == GameEvent.Category.LAP || event.getCategory() == GameEvent.Category.KILL_COUNT))
+		{
+			name.setText(event.getName().replaceFirst(" KC$", ""));
+		}
 	}
 
 	private boolean isUsuallyKept(GameEvent event)

@@ -1,6 +1,7 @@
 package com.osrsspeedrun;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -143,6 +144,42 @@ class Records
 		}
 		personalBest = new ArrayList<>(splits);
 		return true;
+	}
+
+	/**
+	 * Takes back the last finished run, for a time that is wrong. The personal best and the fastest segments are then
+	 * those of the runs that are left, if they were from this one.
+	 */
+	void removeLastRun()
+	{
+		List<Split> removed = history.remove(history.size() - 1);
+		if (personalBest.equals(removed))
+		{
+			personalBest = history.stream()
+				.filter(run -> run.size() == removed.size())
+				.min(Comparator.comparingInt(Records::last))
+				.<List<Split>>map(ArrayList::new)
+				.orElseGet(ArrayList::new);
+		}
+
+		List<List<Split>> left = new ArrayList<>(history);
+		left.add(personalBest);
+		for (int i = 0; i < removed.size(); i++)
+		{
+			String key = segmentKey(i, removed.get(i).getStep());
+			if (bestSegments.getOrDefault(key, 0) != SplitRows.segment(removed, i))
+			{
+				continue;
+			}
+			bestSegments.remove(key);
+			for (List<Split> run : left)
+			{
+				if (i < run.size() && segmentKey(i, run.get(i).getStep()).equals(key))
+				{
+					bestSegments.merge(key, SplitRows.segment(run, i), Math::min);
+				}
+			}
+		}
 	}
 
 	/**

@@ -17,6 +17,8 @@ class GameEvent
 		START,
 		/** A step inside an activity, such as one of the three Moons. It has no count of its own. */
 		STEP,
+		/** An Agility obstacle passed. */
+		OBSTACLE,
 		/** A finished activity that the game counts. */
 		KILL_COUNT,
 		LAP,
@@ -40,6 +42,14 @@ class GameEvent
 	String getKey()
 	{
 		return category + ":" + name;
+	}
+
+	/**
+	 * @return the name to choose it by. A lap is noticed when it ends, which its name alone does not say.
+	 */
+	String getLabel()
+	{
+		return category == Category.LAP ? name + " finished" : name;
 	}
 
 	String getText()

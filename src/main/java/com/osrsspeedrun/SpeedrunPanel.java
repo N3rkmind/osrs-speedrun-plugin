@@ -10,6 +10,7 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.Timer;
+import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
 
@@ -38,6 +39,9 @@ class SpeedrunPanel extends PluginPanel
 		void select(Route route);
 
 		void delete(Route route);
+
+		/** Takes back the last finished run of the selected route. */
+		void removeLastRun();
 
 		void setRecording(boolean on);
 
@@ -69,6 +73,7 @@ class SpeedrunPanel extends PluginPanel
 	private final PageHeader timerHeader = new PageHeader("", this::openHome);
 	private final JButton reset = Stone.redButton("Stop run", this::stopOrReset);
 	private final JButton delete = Stone.button("Delete this speedrun", this::confirmDelete);
+	private final JButton removeLast = Stone.button("Remove last time", this::confirmRemoveLast);
 	private final Timer refresh = new Timer(REFRESH_MILLIS, e -> refresh());
 
 	private JPanel page;
@@ -100,7 +105,11 @@ class SpeedrunPanel extends PluginPanel
 		footer.setOpaque(false);
 		footer.add(status, BorderLayout.NORTH);
 		footer.add(reset, BorderLayout.CENTER);
-		footer.add(delete, BorderLayout.SOUTH);
+		JPanel removal = new JPanel(new DynamicGridLayout(0, 1, 0, 8));
+		removal.setOpaque(false);
+		removal.add(removeLast);
+		removal.add(delete);
+		footer.add(removal, BorderLayout.SOUTH);
 
 		timer.setOpaque(false);
 		timer.add(timerHeader, BorderLayout.NORTH);
@@ -154,6 +163,24 @@ class SpeedrunPanel extends PluginPanel
 		}
 	}
 
+	private void confirmRemoveLast()
+	{
+		SplitsView view = controller.getView();
+		List<List<Split>> history = view.getHistory();
+		if (history.isEmpty())
+		{
+			return;
+		}
+		List<Split> last = history.get(history.size() - 1);
+		String time = view.getFormat().ticks(last.get(last.size() - 1).getTicks());
+		int answer = JOptionPane.showConfirmDialog(this, "Remove your last time, " + time + "?",
+			"Remove last time", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+		if (answer == JOptionPane.YES_OPTION)
+		{
+			controller.removeLastRun();
+		}
+	}
+
 	private void confirmDelete()
 	{
 		Route route = controller.getView().getRoute();
@@ -191,6 +218,7 @@ class SpeedrunPanel extends PluginPanel
 		status.setText(describe(current));
 		reset.setText(current.getPhase() == Run.Phase.RUNNING ? "Stop run" : "Reset run");
 		reset.setVisible(current.getPhase() != Run.Phase.WAITING);
+		removeLast.setVisible(!current.getHistory().isEmpty() && (current.getPhase() != Run.Phase.RUNNING || current.getRoute().isLap()));
 		delete.setVisible(current.getRoute().isCustom());
 	}
 
@@ -232,7 +260,7 @@ class SpeedrunPanel extends PluginPanel
 			case FINISHED:
 				return "Finished. Same start to go again";
 			default:
-				return "Starts at: " + view.getRoute().getStartName();
+				return "Starts at: " + (view.getRoute().isLap() ? "first obstacle, or end of a lap" : view.getRoute().getStartName());
 		}
 	}
 }

@@ -41,6 +41,27 @@ class Route
 		return new Route(id, name, events.get(0).getName(), events.get(0).getKey(), List.copyOf(steps));
 	}
 
+	/**
+	 * @return whether this is a lap of a course, whose end is also the start of the next one
+	 */
+	boolean isLap()
+	{
+		String finish = getFinishEvent();
+		return isCustom()
+			&& finish.startsWith(GameEvent.Category.LAP + ":")
+			&& (startEvent.equals(finish) || startEvent.equals(AgilityTraining.STARTED.getKey()))
+			&& steps.stream().map(Step::getEvent).allMatch(event -> event.equals(finish) || !event.startsWith(GameEvent.Category.LAP + ":"));
+	}
+
+	/**
+	 * @return the key of the event that ends the run, or null in the built-in route
+	 */
+	@Nullable
+	String getFinishEvent()
+	{
+		return steps.get(steps.size() - 1).getEvent();
+	}
+
 	boolean isCustom()
 	{
 		return startEvent != null;

@@ -45,7 +45,11 @@ To cancel a run by hand, click **Stop run** in the side panel.
 
 ## Your own speedruns
 
-Click the **New speedrun** tile in the side panel and do your run once. Every event below appears in a list as it happens. Give the run a name, keep the events you want and click **Save**. To make one without playing, click **+ Add an event** and choose among the Moons of Peril events and those you have seen before. The first event starts the timer, and the others are the splits, in that order.
+Click the **New speedrun** tile in the side panel and do your run once. Every event below appears in a list as it happens. Give the run a name, keep the events you want and click **Save**. To make one without playing, click **+ Add an event** and choose among the Moons of Peril events and those you have seen before. The first event starts the timer, the last one ends it, and those between are splits, in that order.
+
+For an Agility course, click **New speedrun** at its first obstacle and do one lap: each obstacle becomes a split. The timer starts when you click the first obstacle, and the end of a lap starts the next one. A lap that misses an obstacle is not saved, and a minute without Agility XP cancels it.
+
+**Remove last time** takes back a time that is wrong.
 
 Your speedrun then has its own tile, with the icon of its boss or skill when there is one. Other events during a run are ignored, and the same start again before the first split starts the timer over. The run used to make the list is not saved as a time. Logging out or hopping worlds cancels a run, as in the Moons of Peril, but not the making of a new one.
 
@@ -55,8 +59,9 @@ Your speedruns are shared by your accounts, and each account has its own records
 
 Short messages rise under the timer, like XP drops. Click the gear in the side panel, then **All settings**, to turn them all off with **Show event messages**, or to choose the color of each kind or turn it off. Hidden events still count for your splits.
 
-- **Starts** (orange): entering a Moon's room, your first hit on a boss, or your first Agility XP after a break of a minute. Bosses are recognized by the game's boss health bar.
+- **Starts** (orange): entering a Moon's room, your first hit on a boss, or your first Agility obstacle after a break of a minute. Bosses are recognized by the game's boss health bar.
 - **Steps** (blue): part of an activity, such as one Moon defeated.
+- **Agility obstacles** (blue, off at first): each obstacle that gives XP, named after the object you clicked.
 - **Kill counts** (gold): a boss or activity whose count went up. The Moons of Peril count when you open the Lunar Chest.
 - **Agility laps** (green).
 - **Collection log** (purple): needs the game's own chat notification for new additions to be turned on.

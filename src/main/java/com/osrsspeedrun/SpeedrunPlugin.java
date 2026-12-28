@@ -37,6 +37,7 @@ import net.runelite.api.events.GameObjectSpawned;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.HitsplatApplied;
+import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.StatChanged;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
@@ -57,6 +58,7 @@ import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.ui.overlay.OverlayMenuEntry;
 import net.runelite.client.util.ImageUtil;
+import net.runelite.client.util.Text;
 
 @Slf4j
 @PluginDescriptor(
@@ -161,7 +163,15 @@ public class SpeedrunPlugin extends Plugin
 			.panel(panel)
 			.build();
 		clientToolbar.addNavigation(navButton);
-		clientThread.invoke(this::loadRoutes);
+		clientThread.invoke(() ->
+		{
+			if (client.getGameState() == GameState.LOGGED_IN)
+			{
+				// The plugin was just turned on, maybe in the middle of a lap.
+				agilityTraining.resume(client.getSkillExperience(Skill.AGILITY), client.getTickCount());
+			}
+			loadRoutes();
+		});
 	}
 
 	@Override
@@ -238,11 +248,14 @@ public class SpeedrunPlugin extends Plugin
 	{
 		MoonsState state = readState();
 		moonEvents.update(state).forEach(this::showEvent);
-		if (run instanceof CustomRun)
+		List<GameEvent> events = TickEvents.arrange(tickEvents);
+		if (recording != null)
 		{
-			CustomRun customRun = (CustomRun) run;
-			customRun.tick();
-			tickEvents.forEach(event -> handle(customRun.update(event)));
+			events.forEach(this::addToRecording);
+		}
+		else if (run instanceof CustomRun)
+		{
+			update((CustomRun) run, events);
 		}
 		else
 		{
@@ -250,6 +263,30 @@ public class SpeedrunPlugin extends Plugin
 		}
 		tickEvents.clear();
 		updateView();
+	}
+
+	private void update(CustomRun customRun, List<GameEvent> events)
+	{
+		int tick = client.getTickCount();
+		customRun.tick();
+		for (GameEvent event : events)
+		{
+			int age = event.equals(AgilityTraining.STARTED) ? tick - agilityTraining.getStartTick() : 0;
+			Run.Event result = customRun.update(event, age);
+			handle(result);
+			if (result == Run.Event.FINISHED && customRun.startNextLap())
+			{
+				// The result stays under the timer of the next lap.
+				goldSplits.clear();
+				chooseComparison();
+			}
+		}
+		if (customRun.isLap() && customRun.getPhase() == Run.Phase.RUNNING && !agilityTraining.isTraining(tick))
+		{
+			// The player left the course.
+			customRun.reset();
+			handle(Run.Event.CANCELLED);
+		}
 	}
 
 	private void handle(Run.Event event)
@@ -302,9 +339,24 @@ public class SpeedrunPlugin extends Plugin
 	@Subscribe
 	public void onStatChanged(StatChanged event)
 	{
-		if (event.getSkill() == Skill.AGILITY && agilityTraining.update(event.getXp(), client.getTickCount()))
+		if (event.getSkill() == Skill.AGILITY)
 		{
-			showEvent(new GameEvent(GameEvent.Category.START, "Agility started"));
+			agilityTraining.update(event.getXp(), client.getTickCount()).forEach(this::showEvent);
+		}
+	}
+
+	@Subscribe
+	public void onMenuOptionClicked(MenuOptionClicked event)
+	{
+		switch (event.getMenuAction())
+		{
+			case GAME_OBJECT_FIRST_OPTION:
+			case GAME_OBJECT_SECOND_OPTION:
+			case GAME_OBJECT_THIRD_OPTION:
+			case GAME_OBJECT_FOURTH_OPTION:
+			case GAME_OBJECT_FIFTH_OPTION:
+				agilityTraining.clickObject(Text.removeTags(event.getMenuTarget()).trim(), client.getTickCount());
+				break;
 		}
 	}
 
@@ -336,7 +388,6 @@ public class SpeedrunPlugin extends Plugin
 	{
 		log.debug("Event: {}", event);
 		tickEvents.add(event);
-		addToRecording(event);
 		if (knownEvents.add(event))
 		{
 			configManager.setConfiguration(SpeedrunConfig.GROUP, KNOWN_EVENTS_KEY, gson.toJson(knownEvents.getSeen()));
@@ -438,6 +489,7 @@ public class SpeedrunPlugin extends Plugin
 			case START:
 				return config.startColor();
 			case STEP:
+			case OBSTACLE:
 				return config.stepColor();
 			case KILL_COUNT:
 				return config.killCountColor();
@@ -456,6 +508,8 @@ public class SpeedrunPlugin extends Plugin
 				return config.showStarts();
 			case STEP:
 				return config.showSteps();
+			case OBSTACLE:
+				return config.showObstacles();
 			case KILL_COUNT:
 				return config.showKillCounts();
 			case LAP:
@@ -514,6 +568,11 @@ public class SpeedrunPlugin extends Plugin
 		String detail = records.hasPersonalBest(route)
 			? config.timeFormat().delta(run.getTicks() - best.get(best.size() - 1).getTicks()) + " vs personal best"
 			: "First full run";
+		if (run instanceof CustomRun && ((CustomRun) run).isLap())
+		{
+			// The timer already shows the next lap.
+			detail = config.timeFormat().ticks(run.getTicks()) + " (" + detail + ")";
+		}
 		boolean newBest = records.addRun(run.getSplits());
 		personalBests.put(route.getId(), lastTicks(records.getPersonalBest()));
 		saveRecords();
@@ -524,6 +583,17 @@ public class SpeedrunPlugin extends Plugin
 			String message = route.getName() + ": " + config.timeFormat().ticks(run.getTicks()) + (newBest ? " (new personal best)" : "");
 			client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", message, null);
 		}
+	}
+
+	private void removeLastRun()
+	{
+		if (records.getHistory(1).isEmpty())
+		{
+			return;
+		}
+		records.removeLastRun();
+		saveRecords();
+		loadRecords();
 	}
 
 	private void resetRun()
@@ -616,7 +686,8 @@ public class SpeedrunPlugin extends Plugin
 	private void setRecording(boolean on)
 	{
 		recording = on ? new ArrayList<>() : null;
-		updateView();
+		agilityTraining.expectStart();
+		resetRun();
 	}
 
 	private static String recordsKey(Route route)
@@ -882,6 +953,12 @@ public class SpeedrunPlugin extends Plugin
 		public void delete(Route route)
 		{
 			clientThread.invoke(() -> deleteRoute(route));
+		}
+
+		@Override
+		public void removeLastRun()
+		{
+			clientThread.invoke(SpeedrunPlugin.this::removeLastRun);
 		}
 
 		@Override

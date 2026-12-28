@@ -314,6 +314,18 @@ public interface SpeedrunConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "showObstacles",
+		name = "Agility obstacles",
+		description = "Each Agility obstacle you pass, in the color of the steps. They can be splits even when this is off.",
+		position = 14,
+		section = EVENTS
+	)
+	default boolean showObstacles()
+	{
+		return false;
+	}
+
+	@ConfigItem(
 		keyName = "showKillCounts",
 		name = "Kill counts",
 		description = "A boss or activity whose count just went up. The Moons of Peril count when you open the Lunar Chest.",

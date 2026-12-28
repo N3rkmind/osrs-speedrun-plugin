@@ -37,20 +37,20 @@ public class CustomRunTest
 		Route route = Route.custom("id", "Two courses", List.of(START, lap("Draynor", "5"), lap("Varrock", "9")));
 		CustomRun run = new CustomRun(route);
 		ticks(run, 10);
-		assertEquals(Run.Event.NONE, run.update(lap("Draynor", "6")));
-		assertEquals(Run.Event.STARTED, run.update(START));
+		assertEquals(Run.Event.NONE, run.update(lap("Draynor", "6"), 0));
+		assertEquals(Run.Event.STARTED, run.update(START, 0));
 		ticks(run, 50);
-		assertEquals(Run.Event.NONE, run.update(lap("Varrock", "10")));
-		assertEquals(Run.Event.SPLIT, run.update(lap("Draynor", "7")));
+		assertEquals(Run.Event.NONE, run.update(lap("Varrock", "10"), 0));
+		assertEquals(Run.Event.SPLIT, run.update(lap("Draynor", "7"), 0));
 		ticks(run, 20);
-		assertEquals(Run.Event.NONE, run.update(START));
+		assertEquals(Run.Event.NONE, run.update(START, 0));
 		ticks(run, 30);
-		assertEquals(Run.Event.FINISHED, run.update(lap("Varrock", "11")));
+		assertEquals(Run.Event.FINISHED, run.update(lap("Varrock", "11"), 0));
 		ticks(run, 5);
 
 		assertEquals(List.of(50, 100), times(run));
 		assertEquals(100, run.getTicks());
-		assertEquals(Run.Event.STARTED, run.update(START));
+		assertEquals(Run.Event.STARTED, run.update(START, 0));
 		assertEquals(0, run.getTicks());
 		assertTrue(run.getSplits().isEmpty());
 	}
@@ -58,13 +58,50 @@ public class CustomRunTest
 	@Test
 	public void startsOverWhenTheStartHappensAgainBeforeAnySplit()
 	{
-		CustomRun run = new CustomRun(Route.custom("id", "One lap", List.of(START, lap("Draynor", "5"))));
-		run.update(START);
+		GameEvent kill = new GameEvent(GameEvent.Category.KILL_COUNT, "Hespori KC");
+		CustomRun run = new CustomRun(Route.custom("id", "One kill", List.of(START, kill)));
+		run.update(START, 0);
 		ticks(run, 40);
-		assertEquals(Run.Event.STARTED, run.update(START));
+		assertEquals(Run.Event.STARTED, run.update(START, 0));
 		ticks(run, 30);
-		assertEquals(Run.Event.FINISHED, run.update(lap("Draynor", "6")));
+		assertEquals(Run.Event.FINISHED, run.update(kill, 0));
 		assertEquals(List.of(30), times(run));
+		assertFalse(run.startNextLap());
+	}
+
+	@Test
+	public void timesLapsOneAfterTheOther()
+	{
+		GameEvent stone = new GameEvent(GameEvent.Category.OBSTACLE, "Stepping stone");
+		GameEvent tree = new GameEvent(GameEvent.Category.OBSTACLE, "Tropical tree");
+		CustomRun run = new CustomRun(Route.custom("id", "Ape Atoll", List.of(START, stone, tree, lap("Ape Atoll", "1"))));
+		assertTrue(run.isLap());
+
+		// The first obstacle was clicked 4 ticks before its XP.
+		assertEquals(Run.Event.STARTED, run.update(START, 4));
+		assertEquals(Run.Event.SPLIT, run.update(stone, 0));
+		ticks(run, 20);
+		assertEquals(Run.Event.SPLIT, run.update(tree, 0));
+		ticks(run, 40);
+		assertEquals(Run.Event.FINISHED, run.update(lap("Ape Atoll", "2"), 0));
+		assertEquals(List.of(4, 24, 64), times(run));
+
+		assertTrue(run.startNextLap());
+		ticks(run, 10);
+		assertEquals(Run.Event.SPLIT, run.update(stone, 0));
+		// Without the tree this lap cannot be compared, but its end still starts the next one.
+		ticks(run, 50);
+		assertEquals(Run.Event.STARTED, run.update(lap("Ape Atoll", "3"), 0));
+		assertEquals(0, run.getTicks());
+		assertTrue(run.getSplits().isEmpty());
+	}
+
+	@Test
+	public void ordersTheEventsOfOneTick()
+	{
+		GameEvent tree = new GameEvent(GameEvent.Category.OBSTACLE, "Tropical tree");
+		assertEquals(List.of(START, tree), TickEvents.arrange(List.of(tree, START)));
+		assertEquals(List.of(lap("Ape Atoll", "1")), TickEvents.arrange(List.of(lap("Ape Atoll", "1"), tree)));
 	}
 
 	@Test
@@ -76,11 +113,11 @@ public class CustomRunTest
 		assertEquals("2. Draynor lap", route.getSteps().get(1).getName());
 
 		CustomRun run = new CustomRun(route);
-		assertEquals(Run.Event.STARTED, run.update(lap));
+		assertEquals(Run.Event.STARTED, run.update(lap, 0));
 		ticks(run, 60);
-		assertEquals(Run.Event.SPLIT, run.update(lap));
+		assertEquals(Run.Event.SPLIT, run.update(lap, 0));
 		ticks(run, 60);
-		assertEquals(Run.Event.FINISHED, run.update(lap));
+		assertEquals(Run.Event.FINISHED, run.update(lap, 0));
 		assertEquals(List.of(60, 120), times(run));
 	}
 

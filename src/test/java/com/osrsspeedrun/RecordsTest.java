@@ -199,4 +199,28 @@ public class RecordsTest
 		assertEquals("-14", TimeFormat.TICKS.delta(-14));
 		assertEquals("+9", TimeFormat.TICKS.delta(9));
 	}
+
+	@Test
+	public void takesBackAWrongTime()
+	{
+		Records records = new Records();
+		List<Split> good = List.of(new Split("ECLIPSE", 100), new Split("BLUE", 210));
+		List<Split> wrong = List.of(new Split("ECLIPSE", 10), new Split("BLUE", 130));
+		for (List<Split> run : List.of(good, wrong))
+		{
+			records.addSegment(run, 0);
+			records.addSegment(run, 1);
+			records.addRun(run);
+		}
+		assertEquals(wrong, records.getPersonalBest());
+
+		records.removeLastRun();
+		assertEquals(good, records.getPersonalBest());
+		assertEquals(List.of(good), records.getHistory(5));
+		assertEquals(Integer.valueOf(210), records.getSumOfBest(List.of(Step.ECLIPSE, Step.BLUE)));
+
+		records.removeLastRun();
+		assertTrue(records.getPersonalBest().isEmpty());
+		assertNull(records.getSumOfBest(List.of(Step.ECLIPSE)));
+	}
 }
