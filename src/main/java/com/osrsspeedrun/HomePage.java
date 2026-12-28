@@ -19,7 +19,7 @@ class HomePage extends JPanel
 
 	private List<Route> shownRoutes = List.of();
 	private Route shownRoute;
-	private Map<String, Integer> shownBests = Map.of();
+	private Map<String, String> shownBests = Map.of();
 	private TimeFormat shownFormat;
 	/** The time of the run in progress, in ticks, or -1 if there is none. */
 	private int shownTicks = -1;
@@ -72,7 +72,7 @@ class HomePage extends JPanel
 		for (int i = 0; i < shownRoutes.size(); i++)
 		{
 			Route route = shownRoutes.get(i);
-			Integer best = shownBests.get(route.getId());
+			String best = shownBests.get(route.getId());
 			boolean selected = route.equals(shownRoute);
 			RouteTile tile = (RouteTile) grid.getComponent(i);
 			if (selected && ticks >= 0)
@@ -85,7 +85,7 @@ class HomePage extends JPanel
 			}
 			else
 			{
-				tile.show("PB " + shownFormat.ticks(best), SplitsPainter.GOLD, selected);
+				tile.show("PB " + best, SplitsPainter.GOLD, selected);
 			}
 		}
 	}

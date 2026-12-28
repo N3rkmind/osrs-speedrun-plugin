@@ -2,6 +2,7 @@ package com.osrsspeedrun;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
+import com.google.gson.reflect.TypeToken;
 import com.google.inject.Provides;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
@@ -13,6 +14,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -74,6 +76,7 @@ public class SpeedrunPlugin extends Plugin
 	private static final String MOONS_RECORDS_KEY = "moonsOfPerilRecords";
 	private static final String CUSTOM_RECORDS_KEY = "customRecords_";
 	private static final String CUSTOM_ROUTES_KEY = "customRoutes";
+	private static final String ROUTE_OPTIONS_KEY = "routeOptions";
 	private static final String KNOWN_EVENTS_KEY = "knownEvents";
 	private static final String CUSTOM_LOOK_KEY = "customLook";
 	private static final String SELECTED_ROUTE_KEY = "selectedRoute";
@@ -139,6 +142,8 @@ public class SpeedrunPlugin extends Plugin
 
 	private final MoonsRun moonsRun = new MoonsRun();
 	private final List<Route> customRoutes = new ArrayList<>();
+	/** What the player chose for one route only, by its id. */
+	private final Map<String, RouteOptions> routeOptions = new HashMap<>();
 	private final Map<String, Integer> personalBests = new HashMap<>();
 	private Route route = Route.MOONS;
 
@@ -553,18 +558,7 @@ public class SpeedrunPlugin extends Plugin
 				break;
 			case "historySize":
 			case "comparison":
-				clientThread.invoke(() ->
-				{
-					// A run keeps the comparison it started with.
-					if (run.getPhase() == Run.Phase.WAITING)
-					{
-						resetRun();
-					}
-					else
-					{
-						updateView();
-					}
-				});
+				clientThread.invoke(this::updateComparison);
 				break;
 			case "startColor":
 				preview(GameEvent.Category.START, "Eclipse Moon room entered");
@@ -687,12 +681,12 @@ public class SpeedrunPlugin extends Plugin
 	{
 		List<Split> best = records.getPersonalBest();
 		String detail = records.hasPersonalBest(route)
-			? config.timeFormat().delta(run.getTicks() - best.get(best.size() - 1).getTicks()) + " vs personal best"
+			? options().getTimeFormat(config).delta(run.getTicks() - best.get(best.size() - 1).getTicks()) + " vs personal best"
 			: "First full run";
 		if (run instanceof CustomRun && ((CustomRun) run).isLap())
 		{
 			// The timer already shows the next lap.
-			detail = config.timeFormat().ticks(run.getTicks()) + " (" + detail + ")";
+			detail = options().getTimeFormat(config).ticks(run.getTicks()) + " (" + detail + ")";
 		}
 		boolean newBest = records.addRun(run.getSplits());
 		personalBests.put(route.getId(), lastTicks(records.getPersonalBest()));
@@ -701,7 +695,7 @@ public class SpeedrunPlugin extends Plugin
 
 		if (config.announceFinish())
 		{
-			String message = route.getName() + ": " + config.timeFormat().ticks(run.getTicks()) + (newBest ? " (new personal best)" : "");
+			String message = route.getName() + ": " + options().getTimeFormat(config).ticks(run.getTicks()) + (newBest ? " (new personal best)" : "");
 			client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", message, null);
 		}
 	}
@@ -732,8 +726,8 @@ public class SpeedrunPlugin extends Plugin
 
 	private void chooseComparison()
 	{
-		comparison = records.getComparison(config.comparison(), config.historySize());
-		ComparisonSource source = records.getHistory(1).isEmpty() ? ComparisonSource.PERSONAL_BEST : config.comparison();
+		comparison = records.getComparison(options().getComparison(config), config.historySize());
+		ComparisonSource source = records.getHistory(1).isEmpty() ? ComparisonSource.PERSONAL_BEST : options().getComparison(config);
 		comparisonName = source.getShortName();
 		comparisonColor = source == ComparisonSource.PERSONAL_BEST ? SplitsPainter.GOLD : SplitsPainter.AVERAGE;
 	}
@@ -742,6 +736,7 @@ public class SpeedrunPlugin extends Plugin
 	{
 		loadCustomLook();
 		loadKnownEvents();
+		loadRouteOptions();
 		customRoutes.clear();
 		String json = configManager.getConfiguration(SpeedrunConfig.GROUP, CUSTOM_ROUTES_KEY);
 		if (json != null)
@@ -782,9 +777,10 @@ public class SpeedrunPlugin extends Plugin
 		configManager.setConfiguration(SpeedrunConfig.GROUP, CUSTOM_ROUTES_KEY, gson.toJson(customRoutes));
 	}
 
-	private void addRoute(Route route)
+	private void addRoute(Route route, RouteOptions options)
 	{
 		recording = null;
+		setOptions(route, options);
 		customRoutes.add(route);
 		saveRoutes();
 		selectRoute(route);
@@ -795,6 +791,7 @@ public class SpeedrunPlugin extends Plugin
 		if (customRoutes.remove(route))
 		{
 			saveRoutes();
+			setOptions(route, RouteOptions.DEFAULT);
 			configManager.unsetRSProfileConfiguration(SpeedrunConfig.GROUP, recordsKey(route));
 			selectRoute(Route.MOONS);
 		}
@@ -944,6 +941,69 @@ public class SpeedrunPlugin extends Plugin
 		knownEvents.load(saved == null ? List.of() : Arrays.asList(saved));
 	}
 
+	private void loadRouteOptions()
+	{
+		routeOptions.clear();
+		String json = configManager.getConfiguration(SpeedrunConfig.GROUP, ROUTE_OPTIONS_KEY);
+		if (json != null)
+		{
+			try
+			{
+				Map<String, RouteOptions> saved = gson.fromJson(json, new TypeToken<Map<String, RouteOptions>>()
+				{
+				}.getType());
+				if (saved != null)
+				{
+					saved.values().removeIf(Objects::isNull);
+					routeOptions.putAll(saved);
+				}
+			}
+			catch (JsonParseException e)
+			{
+				log.warn("Could not read the saved options", e);
+			}
+		}
+	}
+
+	private RouteOptions options()
+	{
+		return routeOptions.getOrDefault(route.getId(), RouteOptions.DEFAULT);
+	}
+
+	private void setOptions(Route changed, RouteOptions options)
+	{
+		if (options.equals(RouteOptions.DEFAULT))
+		{
+			routeOptions.remove(changed.getId());
+		}
+		else
+		{
+			routeOptions.put(changed.getId(), options);
+		}
+		configManager.setConfiguration(SpeedrunConfig.GROUP, ROUTE_OPTIONS_KEY, gson.toJson(routeOptions));
+	}
+
+	private Map<String, String> describePersonalBests()
+	{
+		Map<String, String> texts = new HashMap<>();
+		personalBests.forEach((id, ticks) ->
+			texts.put(id, routeOptions.getOrDefault(id, RouteOptions.DEFAULT).getTimeFormat(config).ticks(ticks)));
+		return Map.copyOf(texts);
+	}
+
+	private void updateComparison()
+	{
+		// A run keeps the comparison it started with.
+		if (run.getPhase() == Run.Phase.WAITING)
+		{
+			resetRun();
+		}
+		else
+		{
+			updateView();
+		}
+	}
+
 	private void loadCustomLook()
 	{
 		customLook = null;
@@ -968,15 +1028,15 @@ public class SpeedrunPlugin extends Plugin
 	private void updateView()
 	{
 		DeltaGraph graph = DeltaGraph.build(run, comparison, goldSplits);
-		List<SplitRow> rows = SplitRows.build(run, route, comparison, goldSplits, config.timeFormat(), config.splitTimes());
+		List<SplitRow> rows = SplitRows.build(run, route, comparison, goldSplits, options().getTimeFormat(config), options().getSplitTimes(config));
 		List<Split> splits = run.getSplits();
 		int splitStart = splits.isEmpty() ? 0 : splits.get(splits.size() - 1).getTicks();
 		List<Step> order = rows.stream().map(SplitRow::getStep).collect(Collectors.toList());
-		view = new SplitsView(route, getRoutes(), Map.copyOf(personalBests), recording == null ? null : List.copyOf(recording), run.getPhase(), run.getTicks(), System.nanoTime(),
+		view = new SplitsView(route, getRoutes(), describePersonalBests(), recording == null ? null : List.copyOf(recording), run.getPhase(), run.getTicks(), System.nanoTime(),
 			rows, List.copyOf(splits), List.copyOf(comparison), comparisonName, comparisonColor, getLook(), customLook, splitStart, SplitRows.currentSegment(run, comparison), getTimerColor(graph), getPersonalBestText(),
 			graph, SplitRows.previousSegment(run, comparison),
 			records.getBestPossibleTime(run.getSplits(), run.getTicks(), SplitRows.remaining(run, route, comparison)),
-			records.getSumOfBest(order), config.timeFormat(), records.getHistory(config.historySize()), records.getPersonalBest(), config.openCurrentSplit());
+			records.getSumOfBest(order), options().getTimeFormat(config), records.getHistory(config.historySize()), records.getPersonalBest(), config.openCurrentSplit(), options());
 	}
 
 	/**
@@ -1028,7 +1088,7 @@ public class SpeedrunPlugin extends Plugin
 	private String getPersonalBestText()
 	{
 		List<Split> best = records.getPersonalBest();
-		return !records.hasPersonalBest(route) ? "-" : config.timeFormat().ticks(best.get(best.size() - 1).getTicks());
+		return !records.hasPersonalBest(route) ? "-" : options().getTimeFormat(config).ticks(best.get(best.size() - 1).getTicks());
 	}
 
 	@Provides
@@ -1147,10 +1207,20 @@ public class SpeedrunPlugin extends Plugin
 		}
 
 		@Override
-		public void save(String name, List<GameEvent> events)
+		public void save(String name, List<GameEvent> events, RouteOptions options)
 		{
 			Route route = Route.custom(UUID.randomUUID().toString(), name, events);
-			clientThread.invoke(() -> addRoute(route));
+			clientThread.invoke(() -> addRoute(route, options));
+		}
+
+		@Override
+		public void setOptions(RouteOptions options)
+		{
+			clientThread.invoke(() ->
+			{
+				SpeedrunPlugin.this.setOptions(route, options);
+				updateComparison();
+			});
 		}
 	}
 }

@@ -2,6 +2,7 @@ package com.osrsspeedrun;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.Test;
 
@@ -37,5 +38,17 @@ public class RecordingPanelTest
 	public void namesInteractionsWithoutTheLevel()
 	{
 		assertEquals("Attack Hespori", GameEvent.interaction("Attack", "Hespori  (level-284)").getName());
+	}
+
+	@Test
+	public void changesOptionsOnlyWhenThePlayerDoes()
+	{
+		List<RouteOptions> changes = new ArrayList<>();
+		OptionsPanel panel = new OptionsPanel(changes::add);
+		assertEquals(RouteOptions.DEFAULT, panel.getOptions());
+		RouteOptions ticks = new RouteOptions(TimeFormat.TICKS, null, ComparisonSource.AVERAGE);
+		panel.show(ticks);
+		assertEquals(ticks, panel.getOptions());
+		assertEquals(List.of(), changes);
 	}
 }

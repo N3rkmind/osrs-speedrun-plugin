@@ -56,7 +56,10 @@ class SpeedrunPanel extends PluginPanel
 		void undoRecording();
 
 		/** Saves a new route made of these events, the first of which starts the timer. */
-		void save(String name, List<GameEvent> events);
+		void save(String name, List<GameEvent> events, RouteOptions options);
+
+		/** Changes the options of the selected route. */
+		void setOptions(RouteOptions options);
 
 		/** Finds a picture for a route. It is passed on later, or never if there is none. */
 		void loadPicture(Route route, Consumer<BufferedImage> onLoaded);
@@ -75,6 +78,8 @@ class SpeedrunPanel extends PluginPanel
 	private final LookChooser looks;
 	private final JLabel status = new JLabel();
 	private final PageHeader timerHeader = new PageHeader("", this::openHome);
+	private final OptionsPanel options;
+	private final JButton toggleOptions = Stone.button("Options", this::toggleOptions);
 	private final JButton reset = Stone.redButton("Stop run", this::stopOrReset);
 	private final JButton delete = Stone.button("Delete this speedrun", this::confirmDelete);
 	private final JButton removeLast = Stone.button("Remove last time", this::confirmRemoveLast);
@@ -93,6 +98,7 @@ class SpeedrunPanel extends PluginPanel
 
 		home = new HomePage(controller, () -> open(settings), () -> open(timer));
 		recordingPanel = new RecordingPanel(controller);
+		options = new OptionsPanel(controller::setOptions);
 		looks = new LookChooser(controller::choose);
 		buildTimer();
 		buildSettings();
@@ -111,6 +117,9 @@ class SpeedrunPanel extends PluginPanel
 		footer.add(reset, BorderLayout.CENTER);
 		JPanel removal = new JPanel(new DynamicGridLayout(0, 1, 0, 8));
 		removal.setOpaque(false);
+		options.setVisible(false);
+		removal.add(toggleOptions);
+		removal.add(options);
 		removal.add(removeLast);
 		removal.add(delete);
 		footer.add(removal, BorderLayout.SOUTH);
@@ -167,6 +176,13 @@ class SpeedrunPanel extends PluginPanel
 		}
 	}
 
+	private void toggleOptions()
+	{
+		options.setVisible(!options.isVisible());
+		toggleOptions.setText(options.isVisible() ? "Hide options" : "Options");
+		revalidate();
+	}
+
 	private void confirmRemoveLast()
 	{
 		SplitsView view = controller.getView();
@@ -219,6 +235,7 @@ class SpeedrunPanel extends PluginPanel
 		timerHeader.setTitle(current.getRoute().getName());
 		focus.show(current);
 		preview.show(current);
+		options.show(current.getOptions());
 		status.setText(describe(current));
 		reset.setText(current.getPhase() == Run.Phase.RUNNING ? "Stop run" : "Reset run");
 		reset.setVisible(current.getPhase() != Run.Phase.WAITING);

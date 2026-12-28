@@ -53,6 +53,8 @@ For an Agility course, click **New speedrun** before its first obstacle and do o
 
 **Undo last** takes the last event off the list, and **Reset** empties it so that you can begin again.
 
+**Options** are for one speedrun only: count in time or game ticks, show each split alone or since the start, and choose what to compare with. **Default** follows the plugin settings. They are on the page of each speedrun too, and can be changed at any time without affecting its records.
+
 **Remove last time** takes back a time that is wrong.
 
 Your speedrun then has its own tile, with the icon of its boss or skill when there is one. Other events during a run are ignored, and the same start again before the first split starts the timer over. The run used to make the list is not saved as a time. Logging out or hopping worlds cancels a run, as in the Moons of Peril, but not the making of a new one.

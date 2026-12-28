@@ -29,6 +29,9 @@ class RecordingPanel extends JPanel
 	private final JButton add = Stone.button("+ Add an event", this::openMenu);
 	private final JButton undo = Stone.button("Undo last", this::undo);
 	private final JButton restart = Stone.redButton("Reset", this::restart);
+	private final OptionsPanel options = new OptionsPanel(chosen ->
+	{
+	});
 	private final JButton save = Stone.button("Save", this::save);
 	/** Says what is still needed before the route can be saved. */
 	private final JTextArea missing = createText("", SplitsPainter.GOLD);
@@ -83,7 +86,11 @@ class RecordingPanel extends JPanel
 
 		JPanel footer = new JPanel(new BorderLayout(0, 8));
 		footer.setOpaque(false);
-		footer.add(nameRow, BorderLayout.NORTH);
+		JPanel details = new JPanel(new BorderLayout(0, 8));
+		details.setOpaque(false);
+		details.add(nameRow, BorderLayout.NORTH);
+		details.add(options, BorderLayout.CENTER);
+		footer.add(details, BorderLayout.NORTH);
 		footer.add(missing, BorderLayout.CENTER);
 		footer.add(save, BorderLayout.SOUTH);
 		add(footer, BorderLayout.SOUTH);
@@ -109,7 +116,7 @@ class RecordingPanel extends JPanel
 
 	private void save()
 	{
-		controller.save(name.getText().trim(), getKept());
+		controller.save(name.getText().trim(), getKept(), options.getOptions());
 	}
 
 	private void undo()
@@ -154,6 +161,7 @@ class RecordingPanel extends JPanel
 	void clear()
 	{
 		name.setText("");
+		options.show(RouteOptions.DEFAULT);
 		events.clear();
 		picked.clear();
 		boxes.clear();
