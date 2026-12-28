@@ -49,6 +49,8 @@ Click the **New speedrun** tile in the side panel and do your run once. Every ev
 
 For an Agility course, click **New speedrun** at its first obstacle and do one lap: each obstacle becomes a split. The timer starts when you click the first obstacle, and the end of a lap starts the next one. A lap that misses an obstacle is not saved, and a minute without Agility XP cancels it.
 
+Clicks on objects, characters and items on the ground are events too, and count at the click. They are only listed while making a speedrun. Walking, the inventory and the other menus are left out.
+
 **Remove last time** takes back a time that is wrong.
 
 Your speedrun then has its own tile, with the icon of its boss or skill when there is one. Other events during a run are ignored, and the same start again before the first split starts the timer over. The run used to make the list is not saved as a time. Logging out or hopping worlds cancels a run, as in the Moons of Peril, but not the making of a new one.

@@ -13,6 +13,8 @@ class GameEvent
 {
 	enum Category
 	{
+		/** A click on something in the world. It counts at the click, whether or not it works. */
+		INTERACTION,
 		/** Something begins, such as entering a boss room or the first hit on a boss. */
 		START,
 		/** A step inside an activity, such as one of the three Moons. It has no count of its own. */
@@ -42,6 +44,15 @@ class GameEvent
 	String getKey()
 	{
 		return category + ":" + name;
+	}
+
+	/**
+	 * @param option the menu option clicked, such as Open
+	 * @param target what it was used on, as the game writes it without its colors
+	 */
+	static GameEvent interaction(String option, String target)
+	{
+		return new GameEvent(Category.INTERACTION, (option + " " + target.replaceFirst(" *\\(level-\\d+\\)$", "")).trim());
 	}
 
 	/**

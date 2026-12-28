@@ -29,8 +29,8 @@ class KnownEvents
 	 */
 	boolean add(GameEvent event)
 	{
-		// Nobody can plan on a collection log item.
-		if (event.getCategory() == GameEvent.Category.COLLECTION_LOG || contains(getMoonEvents(), event) || contains(seen, event))
+		// Nobody can plan on a collection log item, and there would be too many clicks to choose from.
+		if (event.getCategory() == GameEvent.Category.INTERACTION || event.getCategory() == GameEvent.Category.COLLECTION_LOG || contains(getMoonEvents(), event) || contains(seen, event))
 		{
 			return false;
 		}

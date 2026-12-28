@@ -348,6 +348,7 @@ public class SpeedrunPlugin extends Plugin
 	@Subscribe
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
+		String target = Text.removeTags(event.getMenuTarget()).trim();
 		switch (event.getMenuAction())
 		{
 			case GAME_OBJECT_FIRST_OPTION:
@@ -355,7 +356,22 @@ public class SpeedrunPlugin extends Plugin
 			case GAME_OBJECT_THIRD_OPTION:
 			case GAME_OBJECT_FOURTH_OPTION:
 			case GAME_OBJECT_FIFTH_OPTION:
-				agilityTraining.clickObject(Text.removeTags(event.getMenuTarget()).trim(), client.getTickCount());
+				agilityTraining.clickObject(target, client.getTickCount());
+				showEvent(GameEvent.interaction(event.getMenuOption(), target));
+				break;
+			case WIDGET_TARGET_ON_GAME_OBJECT:
+			case NPC_FIRST_OPTION:
+			case NPC_SECOND_OPTION:
+			case NPC_THIRD_OPTION:
+			case NPC_FOURTH_OPTION:
+			case NPC_FIFTH_OPTION:
+			case WIDGET_TARGET_ON_NPC:
+			case GROUND_ITEM_FIRST_OPTION:
+			case GROUND_ITEM_SECOND_OPTION:
+			case GROUND_ITEM_THIRD_OPTION:
+			case GROUND_ITEM_FOURTH_OPTION:
+			case GROUND_ITEM_FIFTH_OPTION:
+				showEvent(GameEvent.interaction(event.getMenuOption(), target));
 				break;
 		}
 	}
@@ -488,6 +504,7 @@ public class SpeedrunPlugin extends Plugin
 		{
 			case START:
 				return config.startColor();
+			case INTERACTION:
 			case STEP:
 			case OBSTACLE:
 				return config.stepColor();
@@ -504,6 +521,8 @@ public class SpeedrunPlugin extends Plugin
 	{
 		switch (category)
 		{
+			case INTERACTION:
+				return false;
 			case START:
 				return config.showStarts();
 			case STEP:
@@ -677,7 +696,10 @@ public class SpeedrunPlugin extends Plugin
 
 	private void addToRecording(GameEvent event)
 	{
-		if (recording != null && recording.size() < MAX_RECORDING)
+		// Impatient clicks on the same thing are one event.
+		boolean repeated = event.getCategory() == GameEvent.Category.INTERACTION
+			&& recording != null && !recording.isEmpty() && recording.get(recording.size() - 1).equals(event);
+		if (recording != null && recording.size() < MAX_RECORDING && !repeated)
 		{
 			recording.add(event);
 		}

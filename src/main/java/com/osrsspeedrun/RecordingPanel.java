@@ -2,6 +2,7 @@ package com.osrsspeedrun;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JButton;
@@ -13,6 +14,7 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.ui.FontManager;
 
@@ -145,6 +147,7 @@ class RecordingPanel extends JPanel
 	{
 		for (GameEvent event : recording.subList(events.size(), recording.size()))
 		{
+			dropClickBefore(event);
 			JCheckBox box = new JCheckBox(event.getName(), picked.remove(event) || isUsuallyKept(event));
 			box.setToolTipText(event.getLabel());
 			box.setFont(FontManager.getRunescapeFont());
@@ -156,6 +159,8 @@ class RecordingPanel extends JPanel
 			boxes.add(box);
 			list.add(box);
 			revalidate();
+			// Once it has its place, so that the newest event is in view.
+			SwingUtilities.invokeLater(() -> add.scrollRectToVisible(new Rectangle(add.getSize())));
 		}
 		nameEvents();
 
@@ -205,6 +210,22 @@ class RecordingPanel extends JPanel
 		return name.isEmpty() ? "Give it a name to save it." : "";
 	}
 
+	/**
+	 * Takes the click on an Agility obstacle off the list once it is passed, which is an event of its own.
+	 */
+	private void dropClickBefore(GameEvent event)
+	{
+		int last = events.size() - 1;
+		boolean agility = event.equals(AgilityTraining.STARTED)
+			|| event.getCategory() == GameEvent.Category.OBSTACLE
+			|| event.getCategory() == GameEvent.Category.LAP;
+		if (agility && last >= 0 && events.get(last).getCategory() == GameEvent.Category.INTERACTION)
+		{
+			boxes.get(last).setSelected(false);
+			list.remove(boxes.get(last));
+		}
+	}
+
 	private void suggestName(GameEvent event)
 	{
 		if (name.getText().isEmpty()
@@ -216,12 +237,13 @@ class RecordingPanel extends JPanel
 
 	private boolean isUsuallyKept(GameEvent event)
 	{
-		// Most runs need one start only, and nobody can plan on a collection log item.
-		return events.isEmpty()
-			|| event.getCategory() != GameEvent.Category.START && event.getCategory() != GameEvent.Category.COLLECTION_LOG;
+		// Most runs need one start only, and nobody can plan on what drops.
+		return getKept().isEmpty()
+			|| event.getCategory() != GameEvent.Category.START && event.getCategory() != GameEvent.Category.COLLECTION_LOG
+			&& !event.getName().startsWith("Take ");
 	}
 
-	private List<GameEvent> getKept()
+	List<GameEvent> getKept()
 	{
 		List<GameEvent> kept = new ArrayList<>();
 		for (int i = 0; i < events.size(); i++)
