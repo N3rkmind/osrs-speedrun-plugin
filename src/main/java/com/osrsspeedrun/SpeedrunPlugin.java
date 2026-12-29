@@ -616,7 +616,7 @@ public class SpeedrunPlugin extends Plugin
 
 	private void showEvent(GameEvent event)
 	{
-		log.debug("Event: {}", event);
+		log.debug("Event at tick {}: {}", client.getTickCount(), event);
 		tickEvents.add(event);
 		if (knownEvents.add(event))
 		{
