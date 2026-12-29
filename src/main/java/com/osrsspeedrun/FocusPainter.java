@@ -67,7 +67,7 @@ class FocusPainter
 		}
 		else
 		{
-			Integer known = time == null ? best : time;
+			Integer known = time == null && !row.isDone() ? best : time;
 			drawCentered(graphics, known == null ? "-" : view.getFormat().ticks(known), 35, width, Stone.DIMMED);
 		}
 		graphics.dispose();

@@ -60,6 +60,10 @@ class DeltaGraph
 		for (int i = 0; i < splits.size() && i < comparison.size(); i++)
 		{
 			Split split = splits.get(i);
+			if (split.isMissed() || comparison.get(i).isMissed())
+			{
+				continue;
+			}
 			delta = split.getTicks() - comparison.get(i).getTicks();
 			points.add(new Point(split.getTicks(), delta, goldSplits.contains(split.getStep()), false));
 		}

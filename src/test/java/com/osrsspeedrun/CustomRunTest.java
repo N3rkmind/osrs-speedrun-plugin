@@ -103,6 +103,53 @@ public class CustomRunTest
 	}
 
 	@Test
+	public void goesOnAfterAUseThatWentUnnoticed()
+	{
+		GameEvent door = GameEvent.interaction("Enter", "Tomb");
+		GameEvent begin = GameEvent.interaction("Begin", "Osmumten");
+		GameEvent count = new GameEvent(GameEvent.Category.KILL_COUNT, "Tombs of Amascut KC");
+		Route route = Route.custom("id", "Toa", List.of(door, START, begin, warden("Elidinis'"), warden("Tumeken's"), count));
+		CustomRun run = new CustomRun(route);
+		run.update(door);
+		ticks(run, 10);
+		// A boss is not skipped for what comes after it.
+		assertEquals(Run.Event.NONE, run.update(warden("Tumeken's")));
+		run.update(START);
+		ticks(run, 20);
+		assertEquals(Run.Event.SPLIT, run.update(warden("Tumeken's")));
+		ticks(run, 10);
+		assertEquals(Run.Event.NONE, run.update(begin));
+		run.update(warden("Elidinis'"));
+		ticks(run, 10);
+		assertEquals(Run.Event.FINISHED, run.update(count));
+		assertEquals(List.of(10, 30, 30, 40, 50), times(run));
+		assertTrue(run.getSplits().get(1).isMissed());
+
+		Records records = new Records();
+		for (int i = 0; i < 5; i++)
+		{
+			// Only those after a known split have a time of their own.
+			assertEquals(i == 0 || i > 2, records.addSegment(run.getSplits(), i));
+		}
+		assertTrue(records.addRun(run.getSplits()));
+		Records loaded = new Gson().fromJson(new Gson().toJson(records), Records.class);
+		assertTrue(loaded.isValid(route));
+		assertTrue(loaded.hasPersonalBest(route));
+		assertEquals(records.getPersonalBest(), loaded.getPersonalBest());
+		assertTrue(loaded.getComparison(ComparisonSource.AVERAGE, 5).get(1).isMissed());
+		for (SplitTimes times : SplitTimes.values())
+		{
+			List<SplitRow> rows = SplitRows.build(run, route, loaded.getPersonalBest(), Set.of(), TimeFormat.TICKS, times);
+			assertEquals("-", rows.get(1).getTime());
+			assertEquals("", rows.get(1).getDelta());
+			assertEquals(times == SplitTimes.TOTAL ? "30" : "-", rows.get(2).getTime());
+		}
+		assertEquals(4, DeltaGraph.build(run, loaded.getPersonalBest(), Set.of()).getPoints().size());
+		loaded.removeLastRun();
+		assertFalse(loaded.hasPersonalBest(route));
+	}
+
+	@Test
 	public void stopsWithoutATimeWhenAStepWasMissed()
 	{
 		GameEvent other = new GameEvent(GameEvent.Category.START, "Akkha fight started");

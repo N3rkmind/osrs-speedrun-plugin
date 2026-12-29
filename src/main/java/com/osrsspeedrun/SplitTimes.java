@@ -1,6 +1,7 @@
 package com.osrsspeedrun;
 
 import java.util.List;
+import javax.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -21,10 +22,15 @@ public enum SplitTimes
 	}
 
 	/**
-	 * @return the time to show for the split at this position, in ticks
+	 * @return the time to show for the split at this position, in ticks, or null if it is not known
 	 */
-	int of(List<Split> splits, int position)
+	@Nullable
+	Integer of(List<Split> splits, int position)
 	{
-		return this == SEGMENT ? SplitRows.segment(splits, position) : splits.get(position).getTicks();
+		if (this == SEGMENT)
+		{
+			return SplitRows.segment(splits, position);
+		}
+		return splits.get(position).isMissed() ? null : Integer.valueOf(splits.get(position).getTicks());
 	}
 }
