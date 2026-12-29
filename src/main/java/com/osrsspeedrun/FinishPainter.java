@@ -36,7 +36,7 @@ class FinishPainter
 	 */
 	static void paintBanner(Graphics2D graphics, Finish finish, int y, int width, boolean animated)
 	{
-		Color color = finish.isPersonalBest() ? SplitsPainter.GOLD : FINISH;
+		Color color = getColor(finish);
 		graphics.setColor(SplitsPainter.BACKGROUND);
 		graphics.fillRect(0, y, width, BANNER_HEIGHT);
 		graphics.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 45));
@@ -46,9 +46,14 @@ class FinishPainter
 		float pop = animated ? Math.max(0, 1 - finish.getAgeMillis() / (float) POP_MILLIS) : 0;
 		Font font = FontManager.getRunescapeBoldFont();
 		graphics.setFont(font.deriveFont(font.getSize2D() * (1 + pop)));
-		drawCentered(graphics, finish.isPersonalBest() ? "NEW PERSONAL BEST!" : "Run complete", y + 20, width, color);
+		drawCentered(graphics, !finish.isCounted() ? "Not counted" : finish.isPersonalBest() ? "NEW PERSONAL BEST!" : "Run complete", y + 20, width, color);
 		graphics.setFont(FontManager.getRunescapeFont());
-		drawCentered(graphics, finish.getDetail(), y + 38, width, Color.WHITE);
+		drawCentered(graphics, SplitsPainter.fit(graphics, finish.getDetail(), width - 8), y + 38, width, Color.WHITE);
+	}
+
+	private static Color getColor(Finish finish)
+	{
+		return !finish.isCounted() ? SplitsPainter.BEHIND : finish.isPersonalBest() ? SplitsPainter.GOLD : FINISH;
 	}
 
 	/**
@@ -60,7 +65,7 @@ class FinishPainter
 	{
 		graphics.setColor(SplitsPainter.BACKGROUND);
 		graphics.fillRect(0, y, width, COUNTDOWN_HEIGHT);
-		graphics.setColor(finish.isPersonalBest() ? SplitsPainter.GOLD : FINISH);
+		graphics.setColor(getColor(finish));
 		graphics.fillRect(0, y + 1, Math.round(width * Math.max(0, left)), COUNTDOWN_HEIGHT - 1);
 	}
 

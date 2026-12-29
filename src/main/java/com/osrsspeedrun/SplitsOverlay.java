@@ -54,7 +54,7 @@ class SplitsOverlay extends Overlay
 					FinishPainter.paintCountdown(graphics, finish, left, height, WIDTH);
 					height += FinishPainter.COUNTDOWN_HEIGHT;
 				}
-				if (config.finishAnimation())
+				if (config.finishAnimation() && finish.isCounted())
 				{
 					FinishPainter.paintEffects(graphics, finish, WIDTH, height);
 				}
