@@ -1,0 +1,170 @@
+package com.osrsspeedrun;
+
+import java.util.HashSet;
+import java.util.Set;
+import javax.annotation.Nullable;
+import lombok.extern.slf4j.Slf4j;
+import net.runelite.api.Skill;
+
+/**
+ * Finds out which clicks become an interaction. A click is only a plan: it is forgotten if the player clicks something else
+ * or walks away before starting to do something at its target. After that it counts when it gives XP, or when the player is
+ * done if it gives none.
+ */
+@Slf4j
+class Interactions
+{
+	// Clicks on what was just used are impatience for this many ticks after the last one.
+	private static final int REPEAT = 10;
+	static final int NONE = -1;
+	// Some obstacles, such as a rope over a gap, begin a few tiles away.
+	private static final int REACH = 5;
+	// Moving more tiles than running in one tick means the player is being carried, by a jump for example.
+	private static final int RUN = 2;
+	// How long the player has to stand next to something to have reached it.
+	private static final int STAND = 2;
+	// Without XP this many ticks after the player stopped, none will come.
+	private static final int DONE = 3;
+	// Some obstacles only begin after standing next to them for a few ticks.
+	private static final int WAIT = 8;
+
+	private String plannedTarget;
+	private GameEvent planned;
+	private int plannedTick;
+	private String usedTarget;
+	private int usedTick;
+	private boolean wasBusy;
+	private int lastActivity = NONE;
+	/** What the player is doing, until it counts. */
+	private GameEvent current;
+	private int quietTicks;
+	/** Whether the player only stood there so far, as for a door. */
+	private boolean waiting;
+	/** The Agility obstacles. Without XP they failed, so they do not count. */
+	private final Set<String> obstacles = new HashSet<>();
+
+	/**
+	 * @param target identifies what was clicked, so that two obstacles with the same name are not mixed up
+	 */
+	void click(String target, GameEvent event, int tick)
+	{
+		if (target.equals(usedTarget) && tick - usedTick <= REPEAT)
+		{
+			usedTick = tick;
+			return;
+		}
+		if (!target.equals(plannedTarget))
+		{
+			plannedTarget = target;
+			planned = event;
+			plannedTick = tick;
+		}
+	}
+
+	/**
+	 * Forgets the click because the player walks elsewhere. During an obstacle that is only a click ahead, and the player
+	 * may already be on the next one.
+	 */
+	void walk()
+	{
+		if (!wasBusy)
+		{
+			cancel();
+		}
+	}
+
+	/**
+	 * Forgets the click that did not become an interaction yet.
+	 */
+	void cancel()
+	{
+		plannedTarget = null;
+		planned = null;
+	}
+
+	/**
+	 * Makes the next use of the same thing count again.
+	 */
+	void forgetUsed()
+	{
+		usedTarget = null;
+	}
+
+	void reset()
+	{
+		cancel();
+		forgetUsed();
+		current = null;
+		wasBusy = false;
+		lastActivity = NONE;
+	}
+
+	/**
+	 * Looks at the player once per game tick.
+	 *
+	 * @param activity the animation of what the player does other than standing and walking, or {@link #NONE}
+	 * @param moved how many tiles the player moved since the last tick
+	 * @param distance how many tiles away the target of the click is, or 0 if the player is already facing it from afar
+	 * @param gained a skill that got XP since the last tick, Agility before any other, or null
+	 * @return the interaction that counts now, or null
+	 */
+	@Nullable
+	GameEvent update(int activity, int moved, int distance, @Nullable Skill gained, int tick)
+	{
+		boolean busy = activity != NONE || moved > RUN;
+		// What the player was already doing belongs to an earlier click.
+		// Some obstacles go straight on into the next one, so there another animation is a new start.
+		boolean next = current == null && activity != NONE && activity != lastActivity;
+		boolean began = busy && (!wasBusy || next) && distance <= REACH;
+		lastActivity = activity;
+		boolean stands = !busy && moved == 0 && distance <= 1 && tick - plannedTick >= STAND;
+		wasBusy = busy;
+		quietTicks = busy || moved > 0 ? 0 : quietTicks + 1;
+
+		if (gained == Skill.AGILITY && current == null && planned != null && tick > plannedTick)
+		{
+			// Some obstacles begin right out of the one before, so their beginning cannot be seen.
+			current = planned;
+			usedTarget = plannedTarget;
+			usedTick = tick;
+			cancel();
+		}
+		if (gained != null && current != null)
+		{
+			// Before looking at the next click, which often comes before the XP of this one.
+			if (gained == Skill.AGILITY)
+			{
+				obstacles.add(current.getKey());
+			}
+			return finish("gave XP", tick);
+		}
+		if (planned != null && tick > plannedTick && (began || stands))
+		{
+			log.debug("Interaction {} {}: {} tiles away, {} ticks after the click", planned.getName(), began ? "began" : "stands",
+				distance, tick - plannedTick);
+			GameEvent before = current != null && !obstacles.contains(current.getKey()) ? finish("is over", tick) : null;
+			current = planned;
+			waiting = !began;
+			quietTicks = 0;
+			usedTarget = plannedTarget;
+			usedTick = tick;
+			cancel();
+			return before;
+		}
+		waiting &= !busy;
+		boolean over = waiting ? moved > 0 || quietTicks >= WAIT : quietTicks >= DONE;
+		if (current != null && over && !obstacles.contains(current.getKey()))
+		{
+			return finish("is over", tick);
+		}
+		return null;
+	}
+
+	private GameEvent finish(String reason, int tick)
+	{
+		log.debug("Interaction {} {} at tick {}", current.getName(), reason, tick);
+		GameEvent event = current;
+		current = null;
+		return event;
+	}
+}
