@@ -1287,6 +1287,16 @@ public class SpeedrunPlugin extends Plugin
 			records.getSumOfBest(order), options().getTimeFormat(config), records.getHistory(config.historySize()), records.getPersonalBest(), config.openCurrentSplit(), options());
 	}
 
+	/**
+	 * @return whether a run is being timed or recorded, or its result is still shown. Laps do not count: they are short and
+	 * follow each other, so waiting for a break between them could take forever.
+	 */
+	boolean isTiming()
+	{
+		boolean timing = view.getPhase() == Run.Phase.RUNNING || getFinish() != null;
+		return view.getRecording() != null || timing && !view.getRoute().isLap();
+	}
+
 	boolean isOverlayVisible()
 	{
 		if (!config.showOverlay())
