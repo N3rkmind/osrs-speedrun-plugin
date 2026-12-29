@@ -140,8 +140,8 @@ public class SpeedrunPlugin extends Plugin
 	private int lastClickTick;
 	// What the last click was on: one of these, or neither.
 	private NPC clickedNpc;
-	/** Whether the player stood next to that character and faced it. */
-	private boolean reachedNpc;
+	/** Whether the player stood next to it, and faced it if it is a character. */
+	private boolean reachedClicked;
 	private WorldArea clickedArea;
 	private WorldPoint lastLocation;
 	private Skill gainedSkill;
@@ -271,6 +271,7 @@ public class SpeedrunPlugin extends Plugin
 		if (state == GameState.LOADING)
 		{
 			statues.clear();
+			interactions.load();
 		}
 		else if (state == GameState.LOGIN_SCREEN || state == GameState.HOPPING || state == GameState.CONNECTION_LOST)
 		{
@@ -527,7 +528,7 @@ public class SpeedrunPlugin extends Plugin
 			clickedItems.put(interaction.getKey(), event.getId());
 		}
 		clickedNpc = event.getMenuEntry().getNpc();
-		reachedNpc = false;
+		reachedClicked = false;
 		clickedArea = clickedNpc == null ? findArea(event) : null;
 	}
 
@@ -575,16 +576,20 @@ public class SpeedrunPlugin extends Plugin
 		{
 			int away = clickedNpc.getWorldArea().distanceTo2D(location);
 			// The player may turn away again as soon as the character answers.
-			reachedNpc |= player.getInteracting() == clickedNpc && away <= 1;
-			distance = reachedNpc || player.getInteracting() == clickedNpc ? away : distance;
-			// Some characters take the player elsewhere at once.
-			distance = reachedNpc && moved > Interactions.RUN ? 1 : distance;
+			reachedClicked |= player.getInteracting() == clickedNpc && away <= 1;
+			distance = reachedClicked || player.getInteracting() == clickedNpc ? away : distance;
 			// An attack or a spell does not need the player to come close.
 			distance = activity != Interactions.NONE ? Math.min(distance, 1) : distance;
 		}
 		else if (clickedArea != null)
 		{
 			distance = clickedArea.distanceTo2D(location);
+			reachedClicked |= distance <= 1;
+		}
+		if (reachedClicked && moved > Interactions.RUN)
+		{
+			// Some of them take the player elsewhere at once.
+			distance = Math.min(distance, 1);
 		}
 		GameEvent event = interactions.update(activity, moved, distance, gainedSkill, client.getTickCount());
 		interactionSkill = gainedSkill;

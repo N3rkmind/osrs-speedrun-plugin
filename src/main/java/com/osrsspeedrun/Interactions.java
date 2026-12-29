@@ -21,6 +21,8 @@ class Interactions
 	private static final int REACH = 5;
 	// Moving more tiles than running in one tick means the player is being carried, by a jump for example.
 	static final int RUN = 2;
+	// Moving more tiles than this in one tick means the player is somewhere else, which no obstacle does.
+	private static final int FAR = 20;
 	// How long the player has to stand next to something to have reached it.
 	private static final int STAND = 2;
 	// Without XP this many ticks after the player stopped, none will come.
@@ -38,6 +40,8 @@ class Interactions
 	/** What the player is doing, until it counts. */
 	private GameEvent current;
 	private int quietTicks;
+	/** Whether the game loaded another area since the last tick. */
+	private boolean loaded;
 	/** Whether the player only stood there so far, as for a door. */
 	private boolean waiting;
 	/** The Agility obstacles. Without XP they failed, so they do not count. */
@@ -55,6 +59,7 @@ class Interactions
 		}
 		if (!target.equals(plannedTarget))
 		{
+			log.debug("Click {} at tick {}{}", event.getName(), tick, planned == null ? "" : ", instead of " + planned.getName());
 			plannedTarget = target;
 			planned = event;
 			plannedTick = tick;
@@ -78,8 +83,20 @@ class Interactions
 	 */
 	void cancel()
 	{
+		if (planned != null)
+		{
+			log.debug("Click {} is done with", planned.getName());
+		}
 		plannedTarget = null;
 		planned = null;
+	}
+
+	/**
+	 * Notes that the game loaded another area, by walking there or by being taken there.
+	 */
+	void load()
+	{
+		loaded = true;
 	}
 
 	/**
@@ -95,6 +112,7 @@ class Interactions
 		cancel();
 		forgetUsed();
 		current = null;
+		loaded = false;
 		wasBusy = false;
 		lastActivity = NONE;
 	}
@@ -111,6 +129,8 @@ class Interactions
 	@Nullable
 	GameEvent update(int activity, int moved, int distance, @Nullable Skill gained, int tick)
 	{
+		boolean left = moved > FAR || loaded && moved > RUN;
+		loaded = false;
 		boolean busy = activity != NONE || moved > RUN;
 		// What the player was already doing belongs to an earlier click.
 		// Some obstacles go straight on into the next one, so there another animation is a new start.
@@ -149,7 +169,12 @@ class Interactions
 			usedTarget = plannedTarget;
 			usedTick = tick;
 			cancel();
-			return before;
+			return left && before == null ? finish("led elsewhere", tick) : before;
+		}
+		if (current != null && left && !obstacles.contains(current.getKey()))
+		{
+			// What was used is in another room now. Without this it would go on until the player stands still.
+			return finish("led elsewhere", tick);
 		}
 		waiting &= !busy;
 		boolean over = waiting ? moved > 0 || quietTicks >= WAIT : quietTicks >= DONE;

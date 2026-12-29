@@ -99,6 +99,25 @@ public class EventsTest
 	}
 
 	@Test
+	public void endsAnInteractionWhenItLeadsElsewhere()
+	{
+		GameEvent path = GameEvent.interaction("Quick-Enter", "Entry");
+		GameEvent begin = GameEvent.interaction("Begin", "Osmumten");
+		Interactions interactions = new Interactions();
+		interactions.click("path", path, 10);
+		assertNull(interactions.update(Interactions.NONE, 0, 1, null, 12));
+		assertEquals(path, interactions.update(Interactions.NONE, 60, 60, null, 13));
+		// The player runs on without a stop, and gets XP for something else.
+		assertNull(interactions.update(Interactions.NONE, 2, 60, null, 14));
+		interactions.click("begin", begin, 14);
+		assertNull(interactions.update(Interactions.NONE, 2, 5, Skill.HITPOINTS, 15));
+		assertNull(interactions.update(Interactions.NONE, 0, 1, null, 16));
+		// Gone as soon as the character answered, a short way but to another area.
+		interactions.load();
+		assertEquals(begin, interactions.update(Interactions.NONE, 6, 1, null, 17));
+	}
+
+	@Test
 	public void countsAnInteractionWhenItGivesXp()
 	{
 		GameEvent talk = GameEvent.interaction("Talk-to", "Bobawu");

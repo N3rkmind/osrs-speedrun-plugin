@@ -24,6 +24,8 @@ class CustomRun extends Run
 	private final List<Past> past = new ArrayList<>();
 	/** Whether the player only attacked since the start. */
 	private boolean onlyAttacks;
+	/** Whether the game announced the start, which is steadier than the use that led to it. */
+	private boolean announced;
 
 	/** Something that happened this many ticks after the start. */
 	@Value
@@ -89,7 +91,7 @@ class CustomRun extends Run
 		String key = event.getKey();
 		if (phase == Phase.RUNNING)
 		{
-			Step next = findNext(key);
+			Step next = findNext(event);
 			if (next != null)
 			{
 				skipUses(next);
@@ -126,11 +128,18 @@ class CustomRun extends Run
 			}
 		}
 
-		if (!key.equals(route.getStartEvent()))
+		if (!event.completes(route.getStartEvent()))
 		{
 			return Event.NONE;
 		}
+		boolean use = key.equals(route.getStartEvent());
+		if (phase == Phase.RUNNING && announced && use)
+		{
+			// The game already said when this use began to count.
+			return Event.NONE;
+		}
 		start();
+		announced = !use;
 		return Event.STARTED;
 	}
 
@@ -146,11 +155,11 @@ class CustomRun extends Run
 	 * @return the step this event completes now, or null if it is not its turn
 	 */
 	@Nullable
-	private Step findNext(String key)
+	private Step findNext(GameEvent event)
 	{
 		List<Step> missing = getMissing();
-		Step next = findNext(key, missing);
-		if (next != null || lap || isUse(key))
+		Step next = findNext(event, missing);
+		if (next != null || lap || isUse(event.getKey()))
 		{
 			return next;
 		}
@@ -160,13 +169,14 @@ class CustomRun extends Run
 		{
 			uses++;
 		}
-		return findNext(key, missing.subList(uses, missing.size()));
+		return findNext(event, missing.subList(uses, missing.size()));
 	}
 
 	@Nullable
-	private static Step findNext(String key, List<Step> missing)
+	private static Step findNext(GameEvent event, List<Step> missing)
 	{
-		if (missing.isEmpty() || key.equals(missing.get(0).getEvent()))
+		String key = event.getKey();
+		if (missing.isEmpty() || event.completes(missing.get(0).getEvent()))
 		{
 			return missing.isEmpty() ? null : missing.get(0);
 		}

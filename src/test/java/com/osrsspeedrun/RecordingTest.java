@@ -96,6 +96,19 @@ public class RecordingTest
 	}
 
 	@Test
+	public void timesTheRecordedRunFromTheAnnouncement()
+	{
+		add(GameEvent.interaction("Quick-Enter", "Path of Crondis"), 100);
+		add(ChatEvents.parse("Challenge started: Path of Crondis."), 106);
+		add(COUNT, 200);
+		List<RecordedEvent> lines = recording.getView().getLines().stream()
+			.map(line -> line.withKept(line.getEvent().getCategory() != GameEvent.Category.START)).collect(Collectors.toList());
+		RouteDetails details = new RouteDetails(lines, null);
+		List<Split> splits = details.getRecordedRun(Route.custom("id", "Raid", RouteDetails.getKept(lines)));
+		assertEquals(94, splits.get(0).getTicks());
+	}
+
+	@Test
 	public void hasNoTimeWithAnEventAddedByHandOrALogout()
 	{
 		add(DOOR, 100);
