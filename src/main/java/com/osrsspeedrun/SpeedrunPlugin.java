@@ -469,11 +469,6 @@ public class SpeedrunPlugin extends Plugin
 		{
 			distance = clickedArea.distanceTo2D(location);
 		}
-		if (interactions.isPlanning())
-		{
-			log.debug("Player: animation {}, walk {} (usually {}), moved {}, distance {}", player.getAnimation(),
-				player.getWalkAnimation(), walkAnimation, moved, distance);
-		}
 		GameEvent event = interactions.update(activity, moved, distance, gainedSkill, client.getTickCount());
 		gainedSkill = null;
 		if (event != null)

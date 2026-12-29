@@ -61,11 +61,6 @@ class Interactions
 		}
 	}
 
-	boolean isPlanning()
-	{
-		return planned != null;
-	}
-
 	/**
 	 * Forgets the click because the player walks elsewhere. During an obstacle that is only a click ahead, and the player
 	 * may already be on the next one.
