@@ -20,7 +20,7 @@ class Interactions
 	// Some obstacles, such as a rope over a gap, begin a few tiles away.
 	private static final int REACH = 5;
 	// Moving more tiles than running in one tick means the player is being carried, by a jump for example.
-	private static final int RUN = 2;
+	static final int RUN = 2;
 	// How long the player has to stand next to something to have reached it.
 	private static final int STAND = 2;
 	// Without XP this many ticks after the player stopped, none will come.

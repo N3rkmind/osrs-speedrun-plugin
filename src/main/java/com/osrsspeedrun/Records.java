@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 
 /**
@@ -51,8 +52,11 @@ class Records
 		for (int i = 0; i < lastRun.size(); i++)
 		{
 			int position = i;
-			double ticks = runs.stream().mapToInt(run -> run.get(position).getTicks()).average().orElse(0);
-			average.add(new Split(lastRun.get(i).getStep(), (int) Math.round(ticks)));
+			List<Split> known = runs.stream().map(run -> run.get(position)).filter(split -> !split.isMissed()).collect(Collectors.toList());
+			List<Split> used = known.isEmpty() ? List.of(lastRun.get(i)) : known;
+			int ticks = (int) Math.round(used.stream().mapToInt(Split::getTicks).average().orElse(0));
+			String step = lastRun.get(i).getStep();
+			average.add(known.isEmpty() ? Split.missed(step, ticks) : new Split(step, ticks));
 		}
 		return average;
 	}
@@ -80,8 +84,11 @@ class Records
 	 */
 	boolean addSegment(List<Split> splits, int position)
 	{
-		int start = position == 0 ? 0 : splits.get(position - 1).getTicks();
-		int segment = splits.get(position).getTicks() - start;
+		Integer segment = SplitRows.segment(splits, position);
+		if (segment == null)
+		{
+			return false;
+		}
 
 		String key = segmentKey(position, splits.get(position).getStep());
 		Integer best = bestSegments.get(key);
@@ -167,14 +174,14 @@ class Records
 		for (int i = 0; i < removed.size(); i++)
 		{
 			String key = segmentKey(i, removed.get(i).getStep());
-			if (bestSegments.getOrDefault(key, 0) != SplitRows.segment(removed, i))
+			if (!bestSegments.containsKey(key) || !bestSegments.get(key).equals(SplitRows.segment(removed, i)))
 			{
 				continue;
 			}
 			bestSegments.remove(key);
 			for (List<Split> run : left)
 			{
-				if (i < run.size() && segmentKey(i, run.get(i).getStep()).equals(key))
+				if (i < run.size() && SplitRows.segment(run, i) != null && segmentKey(i, run.get(i).getStep()).equals(key))
 				{
 					bestSegments.merge(key, SplitRows.segment(run, i), Math::min);
 				}

@@ -140,6 +140,8 @@ public class SpeedrunPlugin extends Plugin
 	private int lastClickTick;
 	// What the last click was on: one of these, or neither.
 	private NPC clickedNpc;
+	/** Whether the player stood next to that character and faced it. */
+	private boolean reachedNpc;
 	private WorldArea clickedArea;
 	private WorldPoint lastLocation;
 	private Skill gainedSkill;
@@ -525,6 +527,7 @@ public class SpeedrunPlugin extends Plugin
 			clickedItems.put(interaction.getKey(), event.getId());
 		}
 		clickedNpc = event.getMenuEntry().getNpc();
+		reachedNpc = false;
 		clickedArea = clickedNpc == null ? findArea(event) : null;
 	}
 
@@ -563,13 +566,19 @@ public class SpeedrunPlugin extends Plugin
 		int activity = player.getAnimation();
 		if (activity == -1)
 		{
-			activity = walkAnimation != -1 && walk != walkAnimation ? walk : Interactions.NONE;
+			// Standing with another weapon changes it too, but nothing is crossed without moving.
+			activity = moved > 0 && walkAnimation != -1 && walk != walkAnimation ? walk : Interactions.NONE;
 		}
 
 		int distance = Integer.MAX_VALUE;
 		if (clickedNpc != null)
 		{
-			distance = player.getInteracting() == clickedNpc ? clickedNpc.getWorldArea().distanceTo2D(location) : distance;
+			int away = clickedNpc.getWorldArea().distanceTo2D(location);
+			// The player may turn away again as soon as the character answers.
+			reachedNpc |= player.getInteracting() == clickedNpc && away <= 1;
+			distance = reachedNpc || player.getInteracting() == clickedNpc ? away : distance;
+			// Some characters take the player elsewhere at once.
+			distance = reachedNpc && moved > Interactions.RUN ? 1 : distance;
 			// An attack or a spell does not need the player to come close.
 			distance = activity != Interactions.NONE ? Math.min(distance, 1) : distance;
 		}

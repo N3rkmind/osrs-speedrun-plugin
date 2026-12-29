@@ -92,6 +92,7 @@ class CustomRun extends Run
 			Step next = findNext(key);
 			if (next != null)
 			{
+				skipUses(next);
 				splits.add(new Split(next.getId(), ticks));
 				if (splits.size() < route.getSteps().size())
 				{
@@ -148,13 +149,49 @@ class CustomRun extends Run
 	private Step findNext(String key)
 	{
 		List<Step> missing = getMissing();
-		Step next = missing.get(0);
-		if (key.equals(next.getEvent()))
+		Step next = findNext(key, missing);
+		if (next != null || lap || isUse(key))
 		{
 			return next;
 		}
+		// The use of something can go unnoticed. What the game announces after it shows that the run went on.
+		int uses = 0;
+		while (uses < missing.size() && isUse(missing.get(uses).getEvent()))
+		{
+			uses++;
+		}
+		return findNext(key, missing.subList(uses, missing.size()));
+	}
+
+	@Nullable
+	private static Step findNext(String key, List<Step> missing)
+	{
+		if (missing.isEmpty() || key.equals(missing.get(0).getEvent()))
+		{
+			return missing.isEmpty() ? null : missing.get(0);
+		}
 		Step second = missing.size() > 1 ? missing.get(1) : null;
-		return second != null && key.equals(second.getEvent()) && isEitherOrder(next.getEvent(), key) ? second : null;
+		return second != null && key.equals(second.getEvent()) && isEitherOrder(missing.get(0).getEvent(), key) ? second : null;
+	}
+
+	/**
+	 * Adds the uses that went unnoticed before this step.
+	 */
+	private void skipUses(Step next)
+	{
+		for (Step step : getMissing())
+		{
+			if (step.equals(next) || !isUse(step.getEvent()))
+			{
+				break;
+			}
+			splits.add(Split.missed(step.getId(), ticks));
+		}
+	}
+
+	private static boolean isUse(String key)
+	{
+		return key.startsWith(GameEvent.Category.INTERACTION + ":");
 	}
 
 	/**
