@@ -51,7 +51,7 @@ To cancel a run by hand, click **Stop run** in the side panel.
 
 ## Your own speedruns
 
-Click the **New speedrun** tile in the side panel and do your run once. Every event below appears in a list as it happens, with an icon of the game when one fits. Click **Stop recording** when you are done, tick the events you want, give the run a name and click **Save**. A flag marks the event that ends the run. To make one without playing, click **+ Add an event** and choose among the Moons of Peril events and those you have seen before. The first event starts the timer, the last one ends it, and those between are splits, in that order.
+Click the **New speedrun** tile in the side panel and do your run once. Every event below appears in a list as it happens, with an icon of the game when one fits. Click **Stop recording** when you are done, tick the events you want, give the run a name and click **Save**. A flag marks the event that ends the run. To make one without playing, click **+ Add an event** and choose among the Moons of Peril events and those you have seen before. The first event starts the timer, the last one ends it, and those between are splits, in that order. Only the two Wardens of the Tombs of Amascut can come in either order, because the raid decides it. If a run ends with a kill count while a split is missing, the timer stops and says which one, and the time is not saved.
 
 Using an object, a character or an item on the ground is an event too. It counts when it gives you XP, or when your character has done it if it gives none. A click that leads to nothing does not count. They are only listed while making a speedrun. Walking, the inventory and the other menus are left out.
 

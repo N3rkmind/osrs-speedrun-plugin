@@ -24,6 +24,8 @@ abstract class Run
 		STARTED,
 		SPLIT,
 		FINISHED,
+		/** The activity is over, but a step was missed, so the time does not count. */
+		INCOMPLETE,
 		CANCELLED
 	}
 

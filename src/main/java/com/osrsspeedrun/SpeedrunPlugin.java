@@ -13,6 +13,7 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -433,6 +434,15 @@ public class SpeedrunPlugin extends Plugin
 				saveNewSegments();
 				finish();
 				break;
+			case INCOMPLETE:
+				String missed = "Missed: " + ((CustomRun) run).getMissing().get(0).getName();
+				finish = new Finish(System.nanoTime(), false, false, missed);
+				if (config.announceFinish())
+				{
+					String time = options().getTimeFormat(config).ticks(run.getTicks());
+					client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", route.getName() + ": " + time + " (not counted, " + missed.toLowerCase(Locale.ROOT) + ")", null);
+				}
+				break;
 			case CANCELLED:
 				goldSplits.clear();
 				break;
@@ -646,7 +656,7 @@ public class SpeedrunPlugin extends Plugin
 				{
 					if (config.finishAnimation() && run.getPhase() != Run.Phase.RUNNING)
 					{
-						finish = new Finish(System.nanoTime(), true, "Example");
+						finish = new Finish(System.nanoTime(), true, true, "Example");
 					}
 				});
 				break;
@@ -785,7 +795,7 @@ public class SpeedrunPlugin extends Plugin
 		boolean newBest = records.addRun(run.getSplits());
 		personalBests.put(route.getId(), lastTicks(records.getPersonalBest()));
 		saveRecords();
-		finish = new Finish(System.nanoTime(), newBest, detail);
+		finish = new Finish(System.nanoTime(), newBest, true, detail);
 
 		if (config.announceFinish())
 		{

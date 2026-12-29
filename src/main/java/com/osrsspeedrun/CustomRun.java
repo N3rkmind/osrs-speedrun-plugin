@@ -3,15 +3,20 @@ package com.osrsspeedrun;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import javax.annotation.Nullable;
 import lombok.Getter;
 import lombok.Value;
 
 /**
- * Follows one run of a custom route. Its steps must happen in order, and any other event is ignored.
+ * Follows one run of a custom route. Its steps must happen in order, except the two Wardens of the Tombs of Amascut, and any other event is ignored.
  * If a lap starts at the end of another, the end of one is also the start of the next.
  */
 class CustomRun extends Run
 {
+	private static final Pattern WARDENS = Pattern.compile("(?:Elidinis'|Tumeken's) Warden");
+
 	private final Route route;
 	private final boolean lap;
 	/** Everything that happened since the start, also what is no split. */
@@ -84,8 +89,8 @@ class CustomRun extends Run
 		String key = event.getKey();
 		if (phase == Phase.RUNNING)
 		{
-			Step next = route.getSteps().get(splits.size());
-			if (key.equals(next.getEvent()))
+			Step next = findNext(key);
+			if (next != null)
 			{
 				splits.add(new Split(next.getId(), ticks));
 				if (splits.size() < route.getSteps().size())
@@ -97,6 +102,11 @@ class CustomRun extends Run
 			}
 			if (!lap)
 			{
+				if (isOver(event))
+				{
+					phase = Phase.FINISHED;
+					return Event.INCOMPLETE;
+				}
 				// Before the first split, the same start again means a new attempt. More attacks are still the same fight.
 				if (!splits.isEmpty() || onlyAttacks && event.isAttack())
 				{
@@ -121,6 +131,51 @@ class CustomRun extends Run
 		}
 		start();
 		return Event.STARTED;
+	}
+
+	/**
+	 * @return the steps that did not happen yet, in the order of the route
+	 */
+	List<Step> getMissing()
+	{
+		return route.getSteps().stream().filter(step -> !isDone(step)).collect(Collectors.toList());
+	}
+
+	/**
+	 * @return the step this event completes now, or null if it is not its turn
+	 */
+	@Nullable
+	private Step findNext(String key)
+	{
+		List<Step> missing = getMissing();
+		Step next = missing.get(0);
+		if (key.equals(next.getEvent()))
+		{
+			return next;
+		}
+		Step second = missing.size() > 1 ? missing.get(1) : null;
+		return second != null && key.equals(second.getEvent()) && isEitherOrder(next.getEvent(), key) ? second : null;
+	}
+
+	/**
+	 * The raid decides which of its two Wardens comes first, so the player cannot keep to one order.
+	 */
+	private static boolean isEitherOrder(String one, String other)
+	{
+		return !one.equals(other) && WARDENS.matcher(one).replaceAll("Warden").equals(WARDENS.matcher(other).replaceAll("Warden"));
+	}
+
+	/**
+	 * @return whether the game counts the activity as done, although a step before the last one is missing
+	 */
+	private boolean isOver(GameEvent event)
+	{
+		String key = event.getKey();
+		List<Step> missing = getMissing();
+		return event.getCategory() == GameEvent.Category.KILL_COUNT
+			&& key.equals(route.getFinishEvent())
+			&& !key.equals(route.getStartEvent())
+			&& missing.subList(0, missing.size() - 1).stream().noneMatch(step -> key.equals(step.getEvent()));
 	}
 
 	private boolean isChained()
