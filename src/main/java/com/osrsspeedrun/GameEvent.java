@@ -25,6 +25,10 @@ class GameEvent
 		COLLECTION_LOG
 	}
 
+	private static final String ATTACK = "Attack ";
+	/** How the game writes what an item or a spell was used on. */
+	private static final String ON = " -> ";
+
 	Category category;
 	String name;
 	/** The new count as the game writes it, or null if there is none. */
@@ -51,6 +55,52 @@ class GameEvent
 	static GameEvent interaction(String option, String target)
 	{
 		return new GameEvent(Category.INTERACTION, (option + " " + target.replaceFirst(" *\\(level-\\d+\\)$", "")).trim());
+	}
+
+	/**
+	 * @param key what {@link #getKey()} returned
+	 * @return the event, or null if the key is unreadable
+	 */
+	@Nullable
+	static GameEvent ofKey(String key)
+	{
+		for (Category category : Category.values())
+		{
+			if (key.startsWith(category + ":"))
+			{
+				return new GameEvent(category, key.substring(category.name().length() + 1));
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * @return whether the player attacked something, with a weapon or a spell
+	 */
+	boolean isAttack()
+	{
+		return category == Category.INTERACTION && name.startsWith(ATTACK) || isSpell();
+	}
+
+	boolean isSpell()
+	{
+		return category == Category.INTERACTION && name.startsWith("Cast ") && name.contains(ON);
+	}
+
+	/**
+	 * @return the name to read at a glance, next to an icon that says what kind of event it is
+	 */
+	String getShortName()
+	{
+		if (category != Category.INTERACTION)
+		{
+			return name;
+		}
+		if (name.startsWith(ATTACK))
+		{
+			return name.substring(ATTACK.length());
+		}
+		return (isSpell() ? name.substring("Cast ".length()) : name).replace(ON, " on ");
 	}
 
 	/**

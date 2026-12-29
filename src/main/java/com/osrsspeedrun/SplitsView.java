@@ -13,7 +13,7 @@ import net.runelite.api.Constants;
 @Value
 class SplitsView
 {
-	static final SplitsView EMPTY = new SplitsView(Route.MOONS, List.of(Route.MOONS), Map.of(), null, Run.Phase.WAITING, 0, 0, List.of(), List.of(), List.of(), "", Color.WHITE, Look.Preset.CLASSIC.look, null, 0, null, Color.WHITE, "-",
+	static final SplitsView EMPTY = new SplitsView(Route.MOONS, List.of(Route.MOONS), Map.of(), null, null, null, false, null, Run.Phase.WAITING, 0, 0, List.of(), List.of(), List.of(), "", Color.WHITE, Look.Preset.CLASSIC.look, null, 0, null, Color.WHITE, "-",
 		DeltaGraph.EMPTY, null, null, null, TimeFormat.TIME, List.of(), List.of(), true, RouteOptions.DEFAULT);
 
 	Route route;
@@ -21,9 +21,20 @@ class SplitsView
 	List<Route> routes;
 	/** The best time of each route that has one, as text, by the id of the route. */
 	Map<String, String> personalBests;
-	/** What happened since the recording of a new route began, or null if none is being recorded. */
+	/** The list a speedrun is being made or edited with, or null if none is. */
 	@Nullable
-	List<GameEvent> recording;
+	Recording.View recording;
+	/** The raid mode this route is for, or null if any. */
+	@Nullable
+	RaidMode mode;
+	/** What is wrong with the run in progress, or null. */
+	@Nullable
+	String warning;
+	/** Whether another route has the same start, so that the name has to say which one is timed. */
+	boolean startShared;
+	/** The raid mode the events of this route already decide, or null. */
+	@Nullable
+	RaidMode fixedMode;
 	Run.Phase phase;
 	int ticks;
 	long tickNanos;

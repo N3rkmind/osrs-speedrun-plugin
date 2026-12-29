@@ -2,10 +2,19 @@ package com.osrsspeedrun;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.awt.Rectangle;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import javax.annotation.Nullable;
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
@@ -15,15 +24,27 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.ui.FontManager;
+import net.runelite.client.util.ImageUtil;
 
 /**
- * Makes a new route: it lists what happens while the player does the run once, and the player keeps the events they want.
+ * Makes a new route: it lists what happens while the player does the run once. Then the player stops the recording and keeps
+ * the events they want. A route made before is edited the same way, without doing the run again.
  */
 class RecordingPanel extends JPanel
 {
+	private static final String PLAYING = "Do your run once, then stop the recording to choose its events. For a course, begin at its first obstacle and do one lap.";
+	private static final String CHOOSING = "Tick the events to keep. The first starts the timer, the flag marks the one that ends it.";
+	private static final int ICON_SIZE = 18;
+
+	private final PageHeader title;
+	private final JTextArea explanation = createText(PLAYING, Stone.DIMMED);
+	private final JButton pause = Stone.redButton("Stop recording", this::togglePaused);
+	private final JPanel choices = new JPanel(new BorderLayout(0, 8));
+	private final JPanel fixRow = new JPanel(new GridLayout(1, 0, 6, 0));
 	private final JTextField name = new JTextField();
 	private final JPanel list = new JPanel(new DynamicGridLayout(0, 1, 0, 2));
 	private final JButton add = Stone.button("+ Add an event", this::openMenu);
@@ -37,22 +58,95 @@ class RecordingPanel extends JPanel
 	private final JTextArea missing = createText("", SplitsPainter.GOLD);
 
 	private final SpeedrunPanel.Controller controller;
-	private final List<GameEvent> events = new ArrayList<>();
-	/** Events picked from the menu that are not in the recording yet. */
-	private final List<GameEvent> picked = new ArrayList<>();
-	private final List<JCheckBox> boxes = new ArrayList<>();
+	private final BiConsumer<RecordedEvent, Consumer<BufferedImage>> icons;
+	private final List<Row> rows = new ArrayList<>();
+	private boolean paused;
+	/** The events of the speedrun being edited, or null for a new one. */
+	@Nullable
+	private List<String> before;
 
-	RecordingPanel(SpeedrunPanel.Controller controller)
+	/**
+	 * One event: whether it is kept, its icon and name, and what it does in the new speedrun.
+	 */
+	private static class Row extends JPanel
+	{
+		private final JCheckBox box = new JCheckBox();
+		private final JLabel label = new JLabel();
+		private final JLabel mark = new JLabel("", SwingConstants.RIGHT);
+		private RecordedEvent line;
+
+		private Row(RecordedEvent line, boolean kept)
+		{
+			super(new BorderLayout(4, 0));
+			setOpaque(false);
+			box.setSelected(kept);
+			box.setOpaque(false);
+			box.setFocusable(false);
+			label.setFont(FontManager.getRunescapeFont());
+			// Room for the icon, so that the names stay aligned without one.
+			label.setIcon(new ImageIcon(new BufferedImage(ICON_SIZE, ICON_SIZE, BufferedImage.TYPE_INT_ARGB)));
+			label.addMouseListener(new MouseAdapter()
+			{
+				@Override
+				public void mousePressed(MouseEvent e)
+				{
+					box.doClick(0);
+				}
+			});
+			mark.setFont(FontManager.getRunescapeSmallFont());
+			mark.setForeground(Stone.ORANGE);
+			mark.setPreferredSize(new Dimension(22, ICON_SIZE));
+			add(box, BorderLayout.WEST);
+			add(label, BorderLayout.CENTER);
+			add(mark, BorderLayout.EAST);
+			setLine(line);
+		}
+
+		private void setLine(RecordedEvent line)
+		{
+			this.line = line;
+			GameEvent event = line.getEvent();
+			// The full name of a lap does not fit, and is in the tooltip.
+			String text = event.getCategory() == GameEvent.Category.LAP ? "End of lap" : event.getShortName();
+			label.setText(line.getTimes() > 1 ? text + " x" + line.getTimes() : text);
+			label.setToolTipText(event.getLabel() + (line.getTimes() > 1 ? ", " + line.getTimes() + " times. The first one counts." : ""));
+		}
+
+		private void setIcon(BufferedImage icon)
+		{
+			// Items are larger than their row.
+			boolean large = icon.getWidth() > ICON_SIZE || icon.getHeight() > ICON_SIZE;
+			BufferedImage fitting = large ? ImageUtil.resizeImage(icon, ICON_SIZE, ICON_SIZE, true) : icon;
+			label.setIcon(new ImageIcon(ImageUtil.resizeCanvas(fitting, ICON_SIZE, ICON_SIZE)));
+		}
+
+		private void setMark(String text, @Nullable ImageIcon icon)
+		{
+			label.setForeground(box.isSelected() ? Color.WHITE : SplitsPainter.DIMMED);
+			if (!text.equals(mark.getText()))
+			{
+				mark.setText(text);
+			}
+			mark.setIcon(icon);
+		}
+	}
+
+	/**
+	 * @param icons finds the icon of an event, and passes it on later if there is one
+	 */
+	RecordingPanel(SpeedrunPanel.Controller controller, BiConsumer<RecordedEvent, Consumer<BufferedImage>> icons)
 	{
 		super(new BorderLayout(0, 8));
 		this.controller = controller;
+		this.icons = icons;
+		title = new PageHeader("New speedrun", () -> controller.setRecording(false));
 		setOpaque(false);
 
 		JPanel header = new JPanel(new BorderLayout(0, 8));
 		header.setOpaque(false);
-		header.add(new PageHeader("New speedrun", () -> controller.setRecording(false)), BorderLayout.NORTH);
-		header.add(createText("Do your run once, or add its events yourself. What you use is listed too. For a course, begin at its first obstacle and do one lap.",
-			Stone.DIMMED), BorderLayout.CENTER);
+		header.add(title, BorderLayout.NORTH);
+		header.add(explanation, BorderLayout.CENTER);
+		header.add(pause, BorderLayout.SOUTH);
 		add(header, BorderLayout.NORTH);
 
 		list.setOpaque(false);
@@ -63,7 +157,6 @@ class RecordingPanel extends JPanel
 		JPanel addRow = new JPanel(new BorderLayout(0, 6));
 		addRow.setOpaque(false);
 		addRow.add(add, BorderLayout.NORTH);
-		JPanel fixRow = new JPanel(new GridLayout(1, 2, 6, 0));
 		fixRow.setOpaque(false);
 		undo.setToolTipText("Takes the last event off the list.");
 		restart.setToolTipText("Empties the list and keeps recording. The name stays.");
@@ -84,16 +177,16 @@ class RecordingPanel extends JPanel
 		nameRow.add(nameLabel, BorderLayout.WEST);
 		nameRow.add(name, BorderLayout.CENTER);
 
-		JPanel footer = new JPanel(new BorderLayout(0, 8));
-		footer.setOpaque(false);
+		choices.setOpaque(false);
+		choices.setVisible(false);
 		JPanel details = new JPanel(new BorderLayout(0, 8));
 		details.setOpaque(false);
 		details.add(nameRow, BorderLayout.NORTH);
 		details.add(options, BorderLayout.CENTER);
-		footer.add(details, BorderLayout.NORTH);
-		footer.add(missing, BorderLayout.CENTER);
-		footer.add(save, BorderLayout.SOUTH);
-		add(footer, BorderLayout.SOUTH);
+		choices.add(details, BorderLayout.NORTH);
+		choices.add(missing, BorderLayout.CENTER);
+		choices.add(save, BorderLayout.SOUTH);
+		add(choices, BorderLayout.SOUTH);
 	}
 
 	private static JTextArea createText(String text, Color color)
@@ -116,7 +209,13 @@ class RecordingPanel extends JPanel
 
 	private void save()
 	{
-		controller.save(name.getText().trim(), getKept(), options.getOptions());
+		List<RecordedEvent> lines = rows.stream().map(row -> row.line.withKept(row.box.isSelected())).collect(Collectors.toList());
+		controller.save(name.getText().trim(), lines, options.getOptions());
+	}
+
+	private void togglePaused()
+	{
+		controller.setRecordingPaused(!paused);
 	}
 
 	private void undo()
@@ -126,7 +225,6 @@ class RecordingPanel extends JPanel
 
 	private void restart()
 	{
-		picked.clear();
 		controller.setRecording(true);
 	}
 
@@ -148,91 +246,131 @@ class RecordingPanel extends JPanel
 		for (GameEvent event : choices)
 		{
 			JMenuItem item = new JMenuItem(event.getLabel());
-			item.addActionListener(e ->
-			{
-				picked.add(event);
-				controller.addToRecording(event);
-			});
+			item.addActionListener(e -> controller.addToRecording(event));
 			submenu.add(item);
 		}
 		return submenu;
 	}
 
+	/**
+	 * Makes room for a new speedrun.
+	 */
 	void clear()
 	{
+		title.setTitle("New speedrun");
 		name.setText("");
 		options.show(RouteOptions.DEFAULT);
-		events.clear();
-		picked.clear();
-		boxes.clear();
+		before = null;
+		rows.clear();
 		list.removeAll();
+		pause.setVisible(true);
+		fixRow.add(restart);
+	}
+
+	/**
+	 * Shows the name and the options of the speedrun to change. Its events come with {@link #show}.
+	 */
+	void edit(Route route, RouteOptions chosen)
+	{
+		title.setTitle("Edit speedrun");
+		name.setText(route.getName());
+		options.show(chosen);
+		before = RouteDetails.keys(route.getEvents());
+		// The run is over, so what the player does now has no place in it.
+		pause.setVisible(false);
+		fixRow.remove(restart);
 	}
 
 	/**
 	 * Adds the events that happened since the last call, and removes those that were taken back.
 	 */
-	void show(List<GameEvent> recording)
+	void show(Recording.View recording)
 	{
+		List<RecordedEvent> lines = recording.getLines();
 		int same = 0;
-		while (same < events.size() && same < recording.size() && events.get(same).equals(recording.get(same)))
+		while (same < rows.size() && same < lines.size() && isSame(rows.get(same).line, lines.get(same)))
 		{
+			Row row = rows.get(same);
+			if (row.line.getTimes() != lines.get(same).getTimes())
+			{
+				row.setLine(lines.get(same));
+			}
 			same++;
 		}
-		while (events.size() > same)
+		while (rows.size() > same)
 		{
-			events.remove(events.size() - 1);
-			list.remove(boxes.remove(boxes.size() - 1));
+			list.remove(rows.remove(rows.size() - 1));
 			revalidate();
 			repaint();
 		}
-		undo.setEnabled(!recording.isEmpty());
-		restart.setEnabled(!recording.isEmpty());
+		undo.setEnabled(!lines.isEmpty());
+		restart.setEnabled(!lines.isEmpty());
 
-		for (GameEvent event : recording.subList(events.size(), recording.size()))
+		for (RecordedEvent line : lines.subList(rows.size(), lines.size()))
 		{
-			JCheckBox box = new JCheckBox(event.getName(), picked.remove(event) || isUsuallyKept(event));
-			box.setToolTipText(event.getLabel());
-			box.setFont(FontManager.getRunescapeFont());
-			box.setForeground(Color.WHITE);
-			box.setOpaque(false);
-			box.setFocusable(false);
-			events.add(event);
+			GameEvent event = line.getEvent();
+			Row row = new Row(line, line.getKept() == null ? isUsuallyKept(event) : line.isKept());
+			icons.accept(line, row::setIcon);
+			rows.add(row);
 			suggestName(event);
-			boxes.add(box);
-			list.add(box);
+			list.add(row);
 			revalidate();
-			// Once it has its place, so that the newest event is in view.
-			SwingUtilities.invokeLater(() -> undo.scrollRectToVisible(new Rectangle(undo.getSize())));
+			if (before == null)
+			{
+				// Once it has its place, so that the newest event is in view.
+				SwingUtilities.invokeLater(() -> undo.scrollRectToVisible(new Rectangle(undo.getSize())));
+			}
 		}
-		nameEvents();
+		showPaused(recording);
+		markEvents();
 
 		String text = describeMissing(getKept().size(), name.getText().trim());
+		save.setEnabled(text.isEmpty());
+		if (text.isEmpty() && recording.isVersioned() && !RouteDetails.keys(getKept()).equals(before))
+		{
+			text = "This speedrun has times, so it stays as it is. Saving makes a new version with its own times.";
+		}
 		if (!text.equals(missing.getText()))
 		{
 			missing.setText(text);
 			revalidate();
 		}
-		save.setEnabled(text.isEmpty());
 	}
 
-	/** Writes what each kept event does in the new route in front of its name. */
-	private void nameEvents()
+	private static boolean isSame(RecordedEvent one, RecordedEvent other)
+	{
+		return one.getNumber() == other.getNumber() && one.getEvent().equals(other.getEvent());
+	}
+
+	private void showPaused(Recording.View recording)
+	{
+		paused = recording.isPaused();
+		String text = !paused && recording.isFull() ? "The list is full. What you do now is not added." : paused ? CHOOSING : PLAYING;
+		if (!text.equals(explanation.getText()))
+		{
+			explanation.setText(text);
+			explanation.setForeground(recording.isFull() && !paused ? SplitsPainter.BEHIND : Stone.DIMMED);
+			pause.setText(paused ? "Record more" : "Stop recording");
+			choices.setVisible(paused);
+			revalidate();
+		}
+	}
+
+	/** Shows what each kept event does in the new route. The end is only known once the recording has stopped. */
+	private void markEvents()
 	{
 		int count = getKept().size();
 		int kept = 0;
-		for (int i = 0; i < events.size(); i++)
+		for (Row row : rows)
 		{
-			// The full name of a lap does not fit, and is in the tooltip.
-			String text = events.get(i).getCategory() == GameEvent.Category.LAP ? "End of lap" : events.get(i).getName();
-			if (boxes.get(i).isSelected())
+			if (!row.box.isSelected())
 			{
-				text = (kept == 0 ? "Start: " : kept == count - 1 ? "Finish: " : kept + ". ") + text;
-				kept++;
+				row.setMark("", null);
+				continue;
 			}
-			if (!text.equals(boxes.get(i).getText()))
-			{
-				boxes.get(i).setText(text);
-			}
+			boolean last = paused && kept > 0 && kept == count - 1;
+			row.setMark(kept == 0 || last ? "" : String.valueOf(kept), kept == 0 ? Icons.START : last ? Icons.FINISH : null);
+			kept++;
 		}
 	}
 
@@ -269,22 +407,14 @@ class RecordingPanel extends JPanel
 			// The lap is complete, and the player may still be running.
 			return false;
 		}
-		// Most runs need one start only, and nobody can plan on what drops.
+		// Most runs need one start only, nobody can plan on what drops, and most attacks are on the way to something else.
 		return kept.isEmpty()
-			|| event.getCategory() != GameEvent.Category.START && event.getCategory() != GameEvent.Category.COLLECTION_LOG
+			|| !event.isAttack() && event.getCategory() != GameEvent.Category.START && event.getCategory() != GameEvent.Category.COLLECTION_LOG
 			&& !event.getName().startsWith("Take ");
 	}
 
 	List<GameEvent> getKept()
 	{
-		List<GameEvent> kept = new ArrayList<>();
-		for (int i = 0; i < events.size(); i++)
-		{
-			if (boxes.get(i).isSelected())
-			{
-				kept.add(events.get(i));
-			}
-		}
-		return kept;
+		return rows.stream().filter(row -> row.box.isSelected()).map(row -> row.line.getEvent()).collect(Collectors.toList());
 	}
 }

@@ -35,7 +35,7 @@ class OptionsPanel extends JPanel
 		addRow("Compare with", comparison, onChange);
 	}
 
-	private static <T> JComboBox<T> createChoice(T[] values)
+	static <T> JComboBox<T> createChoice(T[] values)
 	{
 		JComboBox<T> choice = new JComboBox<>();
 		// Nothing chosen, so the settings decide.
@@ -63,14 +63,7 @@ class OptionsPanel extends JPanel
 
 	private void addRow(String name, JComboBox<?> choice, Consumer<RouteOptions> onChange)
 	{
-		JLabel label = new JLabel(name);
-		label.setFont(FontManager.getRunescapeSmallFont());
-		label.setForeground(Stone.DIMMED);
-		JPanel row = new JPanel(new BorderLayout(8, 0));
-		row.setOpaque(false);
-		row.add(label, BorderLayout.CENTER);
-		row.add(choice, BorderLayout.EAST);
-		add(row);
+		add(createRow(name, choice));
 		choice.addActionListener(e ->
 		{
 			if (!showing)
@@ -78,6 +71,18 @@ class OptionsPanel extends JPanel
 				onChange.accept(getOptions());
 			}
 		});
+	}
+
+	static JPanel createRow(String name, JComboBox<?> choice)
+	{
+		JLabel label = new JLabel(name);
+		label.setFont(FontManager.getRunescapeSmallFont());
+		label.setForeground(Stone.DIMMED);
+		JPanel row = new JPanel(new BorderLayout(8, 0));
+		row.setOpaque(false);
+		row.add(label, BorderLayout.CENTER);
+		row.add(choice, BorderLayout.EAST);
+		return row;
 	}
 
 	RouteOptions getOptions()

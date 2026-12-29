@@ -25,6 +25,37 @@ class Icons
 	static final ImageIcon SETTINGS = new ImageIcon(gear());
 	static final ImageIcon BACK = new ImageIcon(arrow());
 
+	static final ImageIcon START = new ImageIcon(start());
+	static final ImageIcon FINISH = new ImageIcon(flag());
+
+	private static BufferedImage start()
+	{
+		BufferedImage image = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D graphics = start(image);
+		graphics.setColor(SplitsPainter.AHEAD);
+		graphics.fillPolygon(new int[]{5, 14, 5}, new int[]{3, 9, 15}, 3);
+		graphics.dispose();
+		return image;
+	}
+
+	/** A chequered flag. */
+	private static BufferedImage flag()
+	{
+		BufferedImage image = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D graphics = start(image);
+		graphics.fillRect(2, 1, 2, 16);
+		for (int column = 0; column < 4; column++)
+		{
+			for (int row = 0; row < 3; row++)
+			{
+				graphics.setColor((column + row) % 2 == 0 ? Color.WHITE : Color.BLACK);
+				graphics.fillRect(4 + column * 3, 2 + row * 3, 3, 3);
+			}
+		}
+		graphics.dispose();
+		return image;
+	}
+
 	static JButton button(ImageIcon icon, String tooltip, Runnable onClick)
 	{
 		JButton button = Stone.button("", onClick);

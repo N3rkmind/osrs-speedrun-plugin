@@ -23,15 +23,65 @@ public class RecordingPanelTest
 		GameEvent stone = GameEvent.interaction("Jump-to", "Stepping stone");
 		GameEvent tree = GameEvent.interaction("Climb", "Tropical tree");
 		GameEvent lap = new GameEvent(GameEvent.Category.LAP, "Ape Atoll Agility lap");
-		RecordingPanel panel = new RecordingPanel(null);
-		panel.show(List.of(stone, tree, lap, stone));
+		RecordingPanel panel = panel();
+		Recording recording = new Recording();
+		add(recording, stone, tree, lap, stone);
+		panel.show(recording.getView());
 		assertEquals(List.of(stone, tree, lap), panel.getKept());
-		panel.show(List.of(stone, tree));
+		recording.undo();
+		recording.undo();
+		panel.show(recording.getView());
 		assertEquals(List.of(stone, tree), panel.getKept());
-		panel.show(List.of());
+		recording.clear();
+		panel.show(recording.getView());
 		assertEquals(List.of(), panel.getKept());
-		panel.show(List.of(tree));
+		add(recording, tree);
+		panel.show(recording.getView());
 		assertEquals(List.of(tree), panel.getKept());
+	}
+
+	@Test
+	public void leavesAttacksOutUnlessTheyComeFirst()
+	{
+		GameEvent door = GameEvent.interaction("Open", "Door");
+		GameEvent baboon = GameEvent.interaction("Attack", "Baboon Mage");
+		RecordingPanel panel = panel();
+		Recording recording = new Recording();
+		add(recording, door, baboon);
+		panel.show(recording.getView());
+		add(recording, baboon, door);
+		panel.show(recording.getView());
+		assertEquals(List.of(door, door), panel.getKept());
+	}
+
+	@Test
+	public void keepsTheChoicesOfAnEditedSpeedrun()
+	{
+		GameEvent door = GameEvent.interaction("Open", "Door");
+		GameEvent chest = GameEvent.interaction("Open", "Chest");
+		List<RecordedEvent> saved = List.of(new RecordedEvent(0, door, 5, 1, null, null, true),
+			new RecordedEvent(1, door, 7, 1, null, null, false), new RecordedEvent(2, chest, 9, 1, null, null, true));
+		RecordingPanel panel = panel();
+		Route route = Route.custom("id", "Chest", List.of(door, chest));
+		panel.clear();
+		panel.edit(route, RouteOptions.DEFAULT);
+		panel.show(new Recording(route, saved, true).getView());
+		assertEquals(List.of(door, chest), panel.getKept());
+	}
+
+	private static RecordingPanel panel()
+	{
+		return new RecordingPanel(null, (line, onLoaded) ->
+		{
+		});
+	}
+
+	private static void add(Recording recording, GameEvent... events)
+	{
+		for (GameEvent event : events)
+		{
+			recording.add(event, 0, null, null, "account");
+		}
 	}
 
 	@Test

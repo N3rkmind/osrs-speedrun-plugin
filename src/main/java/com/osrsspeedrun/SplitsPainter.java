@@ -25,11 +25,23 @@ class SplitsPainter
 	static final Color SEPARATOR = new Color(255, 255, 255, 35);
 	static final Color DIMMED = new Color(0xA8A8B0);
 
+	static final int WARNING_HEIGHT = 20;
 	private static final int PADDING = 8;
 	private static final int HEADER_HEIGHT = 24;
 	private static final int ROW_HEIGHT = 21;
 	private static final int FOOTER_HEIGHT = 44;
 	private static final int TIME_WIDTH = 54;
+
+	/**
+	 * Writes a warning under the timer.
+	 */
+	static void paintWarning(Graphics2D graphics, String text, int y, int width)
+	{
+		graphics.setColor(BACKGROUND);
+		graphics.fillRect(0, y, width, WARNING_HEIGHT);
+		graphics.setFont(FontManager.getRunescapeSmallFont());
+		drawLeft(graphics, fit(graphics, text, width - 2 * PADDING), PADDING, y + 14, BEHIND);
+	}
 
 	static int height(SplitsView view, Set<Section> sections)
 	{

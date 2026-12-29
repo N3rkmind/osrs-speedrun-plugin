@@ -1,7 +1,11 @@
 package com.osrsspeedrun;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javax.annotation.Nullable;
 import lombok.Value;
 
@@ -14,6 +18,8 @@ class Route
 	// The Moons can be fought in any order. This is the usual one, used before there is a personal best.
 	static final Route MOONS = new Route("moonsOfPeril", "Moons of Peril", "Boss room entered", null,
 		List.of(Step.ECLIPSE, Step.BLUE, Step.BLOOD, Step.CHEST));
+
+	private static final Pattern VERSION = Pattern.compile("(.+) v(\\d{1,6})");
 
 	String id;
 	String name;
@@ -36,7 +42,7 @@ class Route
 			String key = event.getKey();
 			boolean repeated = splits.stream().filter(other -> other.getKey().equals(key)).count() > 1;
 			long number = splits.subList(0, i + 1).stream().filter(other -> other.getKey().equals(key)).count();
-			steps.add(new Step(i + ":" + key, repeated ? number + ". " + event.getName() : event.getName(), key));
+			steps.add(new Step(i + ":" + key, repeated ? number + ". " + event.getShortName() : event.getShortName(), key));
 		}
 		return new Route(id, name, events.get(0).getName(), events.get(0).getKey(), List.copyOf(steps));
 	}
@@ -60,6 +66,39 @@ class Route
 	String getFinishEvent()
 	{
 		return steps.get(steps.size() - 1).getEvent();
+	}
+
+	/**
+	 * @return the events a custom route is made of, the first of which starts the timer
+	 */
+	List<GameEvent> getEvents()
+	{
+		List<GameEvent> events = new ArrayList<>();
+		if (isCustom())
+		{
+			events.add(GameEvent.ofKey(startEvent));
+			steps.forEach(step -> events.add(GameEvent.ofKey(step.getEvent())));
+			events.removeIf(Objects::isNull);
+		}
+		return events;
+	}
+
+	/**
+	 * @return the name for a changed copy of this route: "Raid" becomes "Raid v2", and that "Raid v3"
+	 */
+	static String nextVersion(String name, Collection<String> taken)
+	{
+		Matcher matcher = VERSION.matcher(name);
+		String base = matcher.matches() ? matcher.group(1) : name;
+		int version = matcher.matches() ? Integer.parseInt(matcher.group(2)) : 1;
+		String next;
+		do
+		{
+			version++;
+			next = base + " v" + version;
+		}
+		while (taken.contains(next));
+		return next;
 	}
 
 	boolean isCustom()
