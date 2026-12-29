@@ -7,8 +7,7 @@ public class SpeedrunPluginTest
 {
 	public static void main(String[] args) throws Exception
 	{
-		ExternalPluginManager.loadBuiltin(PluginReloader.loadPluginClass());
-		new PluginReloader().start();
+		ExternalPluginManager.loadBuiltin(SpeedrunPlugin.class);
 		RuneLite.main(args);
 	}
 }

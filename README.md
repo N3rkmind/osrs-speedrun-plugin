@@ -4,6 +4,12 @@ A RuneLite plugin that times activities automatically and shows the splits live,
 
 Click the stopwatch icon in the RuneLite sidebar and choose a speedrun. Only the chosen one is timed. When a run ends, the side panel goes back to the speedruns while the result stays over the game. A bar under it shows how long it will stay. **Stop run** ends a run early without recording a time. It is also shown over the game, which can be turned off in the settings.
 
+Everything stays on your computer: the plugin sends nothing over the network.
+
+## Installing
+
+In RuneLite, open the configuration panel, click **Plugin Hub**, search for **Speedrun Splits** and click **Install**. Only install it from there.
+
 ## Looks
 
 Click the gear in the side panel, then one of the small pictures:
@@ -74,5 +80,3 @@ Short messages rise under the timer, like XP drops. Click the gear in the side p
 ## Development
 
 Run the test client with `./gradlew run`, and the unit tests with `./gradlew test`.
-
-While the test client is open, `./gradlew reload` compiles the plugin and swaps it in without closing the client or logging out. The swap waits for the end of a run being timed or a speedrun being made. It does not wait for a lap of a course. This tool is only in the test sources.
