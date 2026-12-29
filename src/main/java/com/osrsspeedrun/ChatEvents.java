@@ -16,6 +16,11 @@ class ChatEvents
 	private static final Pattern COMPLETION_COUNT = Pattern.compile("^Your completion count for (?<name>.+?) is: ?(?<count>[\\d,]+)");
 	private static final Pattern COLLECTION_LOG = Pattern.compile("^New item added to your collection log: (?<item>.+?)\\.?$");
 
+	private static final Pattern CHALLENGE = Pattern.compile("^Challenge started: (?<room>.+?)\\.?$");
+
+	/** How the name of an event starts when a room of a raid begins. */
+	static final String CHALLENGE_STARTED = "Challenge started: ";
+
 	/** The name of the event when the Lunar Chest is opened. */
 	static final String MOONS_KC = "Moons of Peril KC";
 
@@ -34,6 +39,12 @@ class ChatEvents
 		if (item.find())
 		{
 			return new GameEvent(GameEvent.Category.COLLECTION_LOG, "Collection log: " + item.group("item"));
+		}
+
+		Matcher challenge = CHALLENGE.matcher(text);
+		if (challenge.find())
+		{
+			return new GameEvent(GameEvent.Category.START, CHALLENGE_STARTED + challenge.group("room"));
 		}
 
 		for (Pattern pattern : new Pattern[]{COMPLETION_COUNT, COUNT})

@@ -75,6 +75,24 @@ class GameEvent
 	}
 
 	/**
+	 * @param key the key of an event
+	 * @return whether this is that event, or the game's announcement of the room that using it leads to
+	 */
+	boolean completes(String key)
+	{
+		if (key.equals(getKey()))
+		{
+			return true;
+		}
+		if (category != Category.START || !name.startsWith(ChatEvents.CHALLENGE_STARTED) || !key.startsWith(Category.INTERACTION + ":"))
+		{
+			return false;
+		}
+		String room = name.substring(ChatEvents.CHALLENGE_STARTED.length());
+		return key.endsWith(" " + (room.equals("The Wardens") ? "Osmumten" : room));
+	}
+
+	/**
 	 * @return whether the player attacked something, with a weapon or a spell
 	 */
 	boolean isAttack()

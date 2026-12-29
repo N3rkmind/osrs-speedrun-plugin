@@ -103,6 +103,31 @@ public class CustomRunTest
 	}
 
 	@Test
+	public void timesFromTheAnnouncementOfARoom()
+	{
+		GameEvent path = GameEvent.interaction("Quick-Enter", "Path of Crondis");
+		GameEvent begin = GameEvent.interaction("Begin", "Osmumten");
+		GameEvent count = new GameEvent(GameEvent.Category.KILL_COUNT, "Tombs of Amascut KC");
+		GameEvent announced = ChatEvents.parse("Challenge started: Path of Crondis.");
+		CustomRun run = new CustomRun(Route.custom("id", "Toa", List.of(path, begin, count)));
+		assertEquals(Run.Event.STARTED, run.update(path));
+		ticks(run, 8);
+		assertEquals(Run.Event.STARTED, run.update(announced));
+		ticks(run, 8);
+		assertEquals(Run.Event.NONE, run.update(path));
+		assertEquals(Run.Event.NONE, run.update(ChatEvents.parse("Challenge started: Zebak.")));
+		ticks(run, 2);
+		assertEquals(Run.Event.SPLIT, run.update(ChatEvents.parse("Challenge started: The Wardens.")));
+		assertEquals(Run.Event.NONE, run.update(begin));
+		ticks(run, 5);
+		assertEquals(Run.Event.FINISHED, run.update(count));
+		assertEquals(List.of(10, 15), times(run));
+		assertFalse(run.getSplits().get(0).isMissed());
+
+		assertEquals(Run.Event.STARTED, run.update(path));
+	}
+
+	@Test
 	public void goesOnAfterAUseThatWentUnnoticed()
 	{
 		GameEvent door = GameEvent.interaction("Enter", "Tomb");
