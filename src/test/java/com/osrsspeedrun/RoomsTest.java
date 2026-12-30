@@ -227,4 +227,12 @@ public class RoomsTest
 		assertFalse(RAID.sharesStart(Route.MOONS));
 		assertNull(new Rooms(RAID).getOrder(List.of()));
 	}
+
+	@Test
+	public void hasNoStartsForMoons()
+	{
+		Rooms rooms = new Rooms(Route.MOONS);
+		assertEquals(List.of(), rooms.getStarts());
+		assertEquals(-1, rooms.findStart(path("Het")));
+	}
 }
