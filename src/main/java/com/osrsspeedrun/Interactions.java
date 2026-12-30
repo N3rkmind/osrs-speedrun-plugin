@@ -40,8 +40,14 @@ class Interactions
 	/** What the player is doing, until it counts. */
 	private GameEvent current;
 	private int quietTicks;
+	/** What the player began to do in the last tick, or null. */
+	private GameEvent begun;
 	/** Whether the game loaded another area since the last tick. */
 	private boolean loaded;
+	/** Whether the item used on the target of the click left the inventory since the last tick. */
+	private boolean spent;
+	/** Whether the player clicked to walk elsewhere since the last tick. */
+	private boolean leaving;
 	/** Whether the player only stood there so far, as for a door. */
 	private boolean waiting;
 	/** The Agility obstacles. Without XP they failed, so they do not count. */
@@ -57,6 +63,7 @@ class Interactions
 			usedTick = tick;
 			return;
 		}
+		leaving = false;
 		if (!target.equals(plannedTarget))
 		{
 			log.debug("Click {} at tick {}{}", event.getName(), tick, planned == null ? "" : ", instead of " + planned.getName());
@@ -68,14 +75,11 @@ class Interactions
 
 	/**
 	 * Forgets the click because the player walks elsewhere. During an obstacle that is only a click ahead, and the player
-	 * may already be on the next one.
+	 * may already be on the next one. It is only forgotten on the next tick, because the game may have begun it already.
 	 */
 	void walk()
 	{
-		if (!wasBusy)
-		{
-			cancel();
-		}
+		leaving = !wasBusy;
 	}
 
 	/**
@@ -89,6 +93,7 @@ class Interactions
 		}
 		plannedTarget = null;
 		planned = null;
+		leaving = false;
 	}
 
 	/**
@@ -100,6 +105,15 @@ class Interactions
 	}
 
 	/**
+	 * Notes that the item used on the target of the click left the inventory. That shows the use began, also when its
+	 * animation follows that of the one before without a stop.
+	 */
+	void spend()
+	{
+		spent = true;
+	}
+
+	/**
 	 * Makes the next use of the same thing count again.
 	 */
 	void forgetUsed()
@@ -107,12 +121,25 @@ class Interactions
 		usedTarget = null;
 	}
 
+	/**
+	 * @return what the player just began to do, once
+	 */
+	@Nullable
+	GameEvent takeBegun()
+	{
+		GameEvent event = begun;
+		begun = null;
+		return event;
+	}
+
 	void reset()
 	{
 		cancel();
+		begun = null;
 		forgetUsed();
 		current = null;
 		loaded = false;
+		spent = false;
 		wasBusy = false;
 		lastActivity = NONE;
 	}
@@ -129,13 +156,19 @@ class Interactions
 	@Nullable
 	GameEvent update(int activity, int moved, int distance, @Nullable Skill gained, int tick)
 	{
+		begun = null;
 		boolean left = moved > FAR || loaded && moved > RUN;
 		loaded = false;
 		boolean busy = activity != NONE || moved > RUN;
 		// What the player was already doing belongs to an earlier click.
 		// Some obstacles go straight on into the next one, so there another animation is a new start.
 		boolean next = current == null && activity != NONE && activity != lastActivity;
-		boolean began = busy && (!wasBusy || next) && distance <= REACH;
+		boolean began = busy && (!wasBusy || next) && distance <= REACH || spent && distance <= 1;
+		if (leaving && !(began && tick > plannedTick && (activity != NONE || spent)))
+		{
+			cancel();
+		}
+		spent = false;
 		lastActivity = activity;
 		boolean stands = !busy && moved == 0 && distance <= 1 && tick - plannedTick >= STAND;
 		wasBusy = busy;
@@ -145,6 +178,7 @@ class Interactions
 		{
 			// Some obstacles begin right out of the one before, so their beginning cannot be seen.
 			current = planned;
+			begun = planned;
 			usedTarget = plannedTarget;
 			usedTick = tick;
 			cancel();
@@ -164,6 +198,7 @@ class Interactions
 				distance, tick - plannedTick);
 			GameEvent before = current != null && !obstacles.contains(current.getKey()) ? finish("is over", tick) : null;
 			current = planned;
+			begun = planned;
 			waiting = !began;
 			quietTicks = 0;
 			usedTarget = plannedTarget;

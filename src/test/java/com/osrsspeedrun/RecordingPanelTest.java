@@ -89,14 +89,62 @@ public class RecordingPanelTest
 
 		List<NameField> fields = new ArrayList<>();
 		findFields(panel, fields);
-		assertEquals(2, fields.size());
+		assertEquals(0, fields.size());
+		panel.open(1);
+		findFields(panel, fields);
+		assertEquals(1, fields.size());
 		fields.get(0).setText(" Loot ");
+		panel.open(1);
+		fields.clear();
+		findFields(panel, fields);
+		assertEquals(0, fields.size());
 		RouteDetails details = new RouteDetails(panel.getLines(), null);
 		// The events stay, and so do the times.
 		assertEquals(route, Route.custom("id", "Chest", RouteDetails.getKept(details.getEvents())));
 		assertEquals(Arrays.asList("Loot", null), details.getSplitNames(route));
 		Gson gson = new Gson();
 		assertEquals(details, gson.fromJson(gson.toJson(details), RouteDetails.class));
+	}
+
+	@Test
+	public void offersOtherStartsUnderTheFirstEvent()
+	{
+		GameEvent rock = GameEvent.interaction("Inspect", "Rock");
+		GameEvent harvest = new GameEvent(GameEvent.Category.KILL_COUNT, "herbiboar harvest KC");
+		RecordingPanel panel = panel();
+		panel.clear();
+		Recording recording = new Recording();
+		add(recording, rock, harvest);
+		panel.show(recording.getView());
+		assertFalse(isShown(panel, "+ Another start"));
+		recording.setPaused(true);
+		panel.show(recording.getView());
+		assertFalse(isShown(panel, "+ Another start"));
+		panel.open(0);
+		assertTrue(isShown(panel, "+ Another start"));
+		List<NameField> fields = new ArrayList<>();
+		findFields(panel, fields);
+		assertEquals(1, fields.size());
+		fields.get(0).setText("Trail");
+		assertEquals("Trail", panel.getLines().get(0).getSplitName());
+		assertTrue(isShown(panel.getFooter(), "Save"));
+		assertFalse(isShown(panel, "x"));
+		panel.setSize(225, 600);
+		layOut(panel);
+		assertTrue(findWidth(panel, "+ Another start") > 100);
+		panel.addStart(rock.getAnyKey());
+		panel.show(recording.getView());
+		assertTrue(isShown(panel, "x"));
+		assertEquals("Inspect anything", GameEvent.describeStart(rock.getAnyKey()));
+	}
+
+	@Test
+	public void knowsWhetherTheStartHasAName()
+	{
+		Route route = Route.custom("id", "Chest", List.of(GameEvent.interaction("Open", "Door"), GameEvent.interaction("Open", "Chest")));
+		assertFalse(route.hasNamedStart());
+		assertTrue(route.withStartName("Way in").hasNamedStart());
+		assertTrue(route.withStartName("Way in").hasSameEvents(route));
 	}
 
 	private static void findFields(Container parent, List<NameField> found)
@@ -126,6 +174,29 @@ public class RecordingPanelTest
 		assertFalse(isShown(panel, "Undo last"));
 		panel.clear();
 		assertTrue(isShown(panel, "Undo last"));
+	}
+
+	private static void layOut(Container parent)
+	{
+		parent.doLayout();
+		for (Component child : parent.getComponents())
+		{
+			if (child instanceof Container)
+			{
+				layOut((Container) child);
+			}
+		}
+	}
+
+	private static int findWidth(Container parent, String button)
+	{
+		int width = 0;
+		for (Component child : parent.getComponents())
+		{
+			boolean found = child instanceof JButton && button.equals(((JButton) child).getText());
+			width = Math.max(width, found ? child.getWidth() : child instanceof Container ? findWidth((Container) child, button) : 0);
+		}
+		return width;
 	}
 
 	private static boolean isShown(Container parent, String button)
@@ -160,17 +231,5 @@ public class RecordingPanelTest
 	public void namesInteractionsWithoutTheLevel()
 	{
 		assertEquals("Attack Hespori", GameEvent.interaction("Attack", "Hespori  (level-284)").getName());
-	}
-
-	@Test
-	public void changesOptionsOnlyWhenThePlayerDoes()
-	{
-		List<RouteOptions> changes = new ArrayList<>();
-		OptionsPanel panel = new OptionsPanel(changes::add);
-		assertEquals(RouteOptions.DEFAULT, panel.getOptions());
-		RouteOptions ticks = new RouteOptions(TimeFormat.TICKS, null, ComparisonSource.AVERAGE);
-		panel.show(ticks);
-		assertEquals(ticks, panel.getOptions());
-		assertEquals(List.of(), changes);
 	}
 }

@@ -56,6 +56,53 @@ public class CustomRunTest
 		assertTrue(run.getSplits().isEmpty());
 	}
 
+	private static final GameEvent ROCK = GameEvent.interaction("Inspect", "Rock");
+	private static final GameEvent SEAWEED = GameEvent.interaction("Inspect", "Seaweed");
+	private static final GameEvent HARVESTED = new GameEvent(GameEvent.Category.KILL_COUNT, "herbiboar harvest KC");
+
+	@Test
+	public void startsWithAnyOfItsStartsAsSoonAsThatBegins()
+	{
+		Route route = Route.custom("id", "Herbiboar", List.of(ROCK, HARVESTED)).withOtherStarts(List.of(ROCK.getAnyKey()));
+		Gson gson = new Gson();
+		assertEquals(route, gson.fromJson(gson.toJson(route), Route.class));
+		CustomRun run = new CustomRun(route);
+		GameEvent driftwood = GameEvent.interaction("Inspect", "Driftwood");
+		assertEquals(Run.Event.NONE, run.begin(GameEvent.interaction("Attack", "Tunnel")));
+		assertEquals(Run.Event.STARTED, run.begin(driftwood));
+		ticks(run, 12);
+		assertEquals(Run.Event.NONE, run.update(driftwood));
+		assertEquals(Run.Event.NONE, run.begin(SEAWEED));
+		ticks(run, 3);
+		assertEquals(Run.Event.NONE, run.update(SEAWEED));
+		assertEquals(Run.Event.NONE, run.update(ROCK));
+		ticks(run, 60);
+		assertEquals(Run.Event.FINISHED, run.update(HARVESTED));
+		assertEquals(List.of(75), times(run));
+		assertEquals(Run.Event.STARTED, run.begin(ROCK));
+	}
+
+	@Test
+	public void canHaveItsOtherStartsAsSplitsToo()
+	{
+		Route route = Route.custom("id", "Herbiboar", List.of(ROCK, SEAWEED, HARVESTED)).withOtherStarts(List.of(SEAWEED.getKey()));
+		CustomRun run = new CustomRun(route);
+		assertEquals(Run.Event.STARTED, run.begin(SEAWEED));
+		ticks(run, 5);
+		assertEquals(Run.Event.NONE, run.update(SEAWEED));
+		ticks(run, 5);
+		assertEquals(Run.Event.SPLIT, run.update(SEAWEED));
+		assertEquals(Run.Event.FINISHED, run.update(HARVESTED));
+	}
+
+	@Test
+	public void onlyStartsEarlyWithSeveralStarts()
+	{
+		CustomRun run = new CustomRun(Route.custom("id", "Herbiboar", List.of(ROCK, HARVESTED)));
+		assertEquals(Run.Event.NONE, run.begin(ROCK));
+		assertEquals(Run.Event.STARTED, run.update(ROCK));
+	}
+
 	@Test
 	public void startsOverWhenTheStartHappensAgainBeforeAnySplit()
 	{
@@ -95,7 +142,7 @@ public class CustomRunTest
 			assertEquals(List.of(10, 20, 30), times(run));
 
 			Records records = new Records();
-			records.addRun(run.getSplits());
+			records.addRun(run.getSplits(), Records.MAX_HISTORY);
 			assertTrue(records.isValid(route));
 			assertTrue(records.hasPersonalBest(route));
 			assertEquals(3, SplitRows.build(run, route, records.getPersonalBest(), Set.of(), TimeFormat.TIME, SplitTimes.TOTAL, List.of()).size());
@@ -165,7 +212,7 @@ public class CustomRunTest
 			// Only those after a known split have a time of their own.
 			assertEquals(i == 0 || i > 2, records.addSegment(run.getSplits(), i, run.getSegmentKeys().get(i)));
 		}
-		assertTrue(records.addRun(run.getSplits()));
+		assertTrue(records.addRun(run.getSplits(), Records.MAX_HISTORY));
 		Records loaded = new Gson().fromJson(new Gson().toJson(records), Records.class);
 		assertTrue(loaded.isValid(route));
 		assertTrue(loaded.hasPersonalBest(route));
@@ -179,7 +226,7 @@ public class CustomRunTest
 			assertEquals(times == SplitTimes.TOTAL ? "30" : "-", rows.get(2).getTime());
 		}
 		assertEquals(4, DeltaGraph.build(run, loaded.getPersonalBest(), Set.of()).getPoints().size());
-		loaded.removeLastRun(run.getRooms());
+		loaded.removeRun(any -> true, run.getRooms());
 		assertFalse(loaded.hasPersonalBest(route));
 	}
 
@@ -282,7 +329,7 @@ public class CustomRunTest
 		assertFalse(gson.fromJson("{\"id\":\"x\"}", Route.class).isValid());
 
 		Records records = new Records();
-		records.addRun(List.of(new Split(route.getSteps().get(0).getId(), 50), new Split(route.getSteps().get(1).getId(), 100)));
+		records.addRun(List.of(new Split(route.getSteps().get(0).getId(), 50), new Split(route.getSteps().get(1).getId(), 100)), Records.MAX_HISTORY);
 		assertTrue(records.hasPersonalBest(route));
 		assertTrue(records.isValid(route));
 		assertFalse(records.isValid(Route.MOONS));

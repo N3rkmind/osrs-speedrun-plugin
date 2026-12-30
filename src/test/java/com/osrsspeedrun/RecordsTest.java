@@ -39,10 +39,69 @@ public class RecordsTest
 	public void keepsOnlyTheFastestRun()
 	{
 		Records records = new Records();
-		assertTrue(records.addRun(splits(100, 200, 300)));
-		assertFalse(records.addRun(splits(90, 200, 300)));
-		assertTrue(records.addRun(splits(110, 210, 299)));
+		assertTrue(records.addRun(splits(100, 200, 300), Records.MAX_HISTORY));
+		assertFalse(records.addRun(splits(90, 200, 300), Records.MAX_HISTORY));
+		assertTrue(records.addRun(splits(110, 210, 299), Records.MAX_HISTORY));
 		assertEquals(splits(110, 210, 299), records.getPersonalBest());
+	}
+
+	@Test
+	public void setsTheTimesOfAnEarlierVersionApart()
+	{
+		Gson gson = new Gson();
+		// Saved before there were versions.
+		Records records = gson.fromJson("{\"personalBest\":[{\"moon\":\"0:LAP:Old\",\"ticks\":60}],"
+			+ "\"history\":[[{\"moon\":\"0:LAP:Old\",\"ticks\":60}]],\"bestSegments\":{\"0:0:LAP:Old\":60}}", Records.class);
+		records.update(1);
+		assertEquals(1, records.getPersonalBest().size());
+		assertEquals(List.of(), records.getOutdated());
+
+		// The old step does not fit the new route.
+		assertFalse(records.isValid(Route.MOONS));
+		records.update(2);
+		records = gson.fromJson(gson.toJson(records), Records.class);
+		records.update(2);
+		assertTrue(records.isValid(Route.MOONS));
+		assertEquals(List.of(), records.getPersonalBest());
+		assertEquals(List.of(), records.getHistory(5));
+		assertEquals(1, records.getOutdated().size());
+		assertEquals(1, records.getOutdated().get(0).getVersion());
+		assertEquals(60, records.getOutdated().get(0).getPersonalBest().get(0).getTicks());
+
+		// Without any time there is nothing to keep.
+		records.update(3);
+		assertEquals(1, records.getOutdated().size());
+	}
+
+	@Test
+	public void keepsOnlyAsManyRunsAsChosenAndTheBest()
+	{
+		// Saved when more runs were kept.
+		List<List<Split>> saved = new ArrayList<>();
+		for (int run = 0; run < 50; run++)
+		{
+			saved.add(splits(100, 200, 300 + run));
+		}
+		Gson gson = new Gson();
+		Records records = gson.fromJson("{\"personalBest\":" + gson.toJson(saved.get(0)) + ",\"history\":" + gson.toJson(saved) + "}", Records.class);
+		assertTrue(records.isValid(Route.MOONS));
+		assertEquals(saved.subList(25, 50), records.getHistory(50));
+
+		assertFalse(records.addRun(splits(100, 200, 400), 12));
+		records = gson.fromJson(gson.toJson(records), Records.class);
+		// Choosing more again does not bring the older ones back.
+		assertEquals(12, records.getHistory(25).size());
+		assertEquals(saved.get(39), records.getHistory(25).get(0));
+		assertEquals(List.of(splits(100, 200, 400)), records.getHistory(1));
+		assertEquals(saved.get(0), records.getPersonalBest());
+
+		assertFalse(records.addRun(splits(100, 200, 401), 25));
+		assertEquals(13, records.getHistory(25).size());
+
+		assertFalse(records.keepLast(13));
+		assertTrue(records.keepLast(1));
+		assertEquals(List.of(splits(100, 200, 401)), records.getHistory(25));
+		assertEquals(saved.get(0), records.getPersonalBest());
 	}
 
 	@Test
@@ -59,7 +118,7 @@ public class RecordsTest
 	{
 		Gson gson = new Gson();
 		Records records = new Records();
-		records.addRun(splits(100, 200, 300));
+		records.addRun(splits(100, 200, 300), Records.MAX_HISTORY);
 		records.addSegment(splits(100, 200, 300), 0, key(splits(100, 200, 300), 0));
 
 		Records loaded = gson.fromJson(gson.toJson(records), Records.class);
@@ -81,7 +140,7 @@ public class RecordsTest
 		assertEquals("6:09.6", rows.get(2).getTime());
 		assertEquals("-", rows.get(3).getTime());
 
-		assertTrue(records.addRun(splits(300, 600, 900)));
+		assertTrue(records.addRun(splits(300, 600, 900), Records.MAX_HISTORY));
 		assertTrue(records.hasPersonalBest(Route.MOONS));
 	}
 
@@ -170,17 +229,17 @@ public class RecordsTest
 	{
 		Records records = new Records();
 		List<Split> best = splits(90, 180, 270);
-		records.addRun(best);
+		records.addRun(best, Records.MAX_HISTORY);
 		for (int run = 1; run <= Records.MAX_HISTORY + 1; run++)
 		{
-			records.addRun(splits(100, 200 + run, 300));
+			records.addRun(splits(100, 200 + run, 300), Records.MAX_HISTORY);
 		}
 		assertEquals(Records.MAX_HISTORY, records.getHistory(100).size());
 
 		SplitHistory history = SplitHistory.of(Step.BLUE, records.getHistory(3), records.getPersonalBest());
-		assertEquals(List.of(149, 150, 151), history.getTimes());
-		assertEquals(149, history.getBest());
-		assertEquals(150, history.getAverage());
+		assertEquals(List.of(124, 125, 126), history.getTimes());
+		assertEquals(124, history.getBest());
+		assertEquals(125, history.getAverage());
 
 		// The personal best is no longer among the last runs, but it is never lost.
 		assertFalse(records.getHistory(Records.MAX_HISTORY).contains(best));
@@ -192,8 +251,8 @@ public class RecordsTest
 	public void comparesWithTheChosenRun()
 	{
 		Records records = new Records();
-		records.addRun(splits(100, 200, 300));
-		records.addRun(splits(110, 210, 310));
+		records.addRun(splits(100, 200, 300), Records.MAX_HISTORY);
+		records.addRun(splits(110, 210, 310), Records.MAX_HISTORY);
 		assertEquals(splits(100, 200, 300), records.getComparison(ComparisonSource.PERSONAL_BEST, 5, ROOMS));
 		assertEquals(splits(110, 210, 310), records.getComparison(ComparisonSource.LAST_RUN, 5, ROOMS));
 		assertEquals(splits(105, 205, 305), records.getComparison(ComparisonSource.AVERAGE, 5, ROOMS));
@@ -218,8 +277,8 @@ public class RecordsTest
 	public void averagesEachMoonWithItself()
 	{
 		Records records = new Records();
-		records.addRun(splits(100, 250, 300));
-		records.addRun(List.of(new Split("ECLIPSE", 70), new Split("BLOOD", 190), new Split("BLUE", 320), new Split("CHEST", 340)));
+		records.addRun(splits(100, 250, 300), Records.MAX_HISTORY);
+		records.addRun(List.of(new Split("ECLIPSE", 70), new Split("BLOOD", 190), new Split("BLUE", 320), new Split("CHEST", 340)), Records.MAX_HISTORY);
 		assertEquals(List.of(new Split("ECLIPSE", 60), new Split("BLOOD", 170), new Split("BLUE", 310), new Split("CHEST", 325)),
 			records.getComparison(ComparisonSource.AVERAGE, 5, ROOMS));
 		assertEquals(splits(100, 250, 300), records.getPersonalBest());
@@ -240,6 +299,22 @@ public class RecordsTest
 	}
 
 	@Test
+	public void takesBackAnOlderRun()
+	{
+		Records records = new Records();
+		List<Split> best = List.of(new Split("ECLIPSE", 90), new Split("BLUE", 200));
+		List<Split> middle = List.of(new Split("ECLIPSE", 100), new Split("BLUE", 210));
+		List<Split> last = List.of(new Split("ECLIPSE", 100), new Split("BLUE", 230));
+		List.of(best, middle, last).forEach(run -> records.addRun(run, Records.MAX_HISTORY));
+		records.removeRun(best::equals, ROOMS);
+		assertEquals(List.of(middle, last), records.getHistory(5));
+		assertEquals(middle, records.getPersonalBest());
+		// It is not there anymore.
+		records.removeRun(best::equals, ROOMS);
+		assertEquals(List.of(middle, last), records.getHistory(5));
+	}
+
+	@Test
 	public void takesBackAWrongTime()
 	{
 		Records records = new Records();
@@ -249,16 +324,16 @@ public class RecordsTest
 		{
 			records.addSegment(run, 0, key(run, 0));
 			records.addSegment(run, 1, key(run, 1));
-			records.addRun(run);
+			records.addRun(run, Records.MAX_HISTORY);
 		}
 		assertEquals(wrong, records.getPersonalBest());
 
-		records.removeLastRun(ROOMS);
+		records.removeRun(any -> true, ROOMS);
 		assertEquals(good, records.getPersonalBest());
 		assertEquals(List.of(good), records.getHistory(5));
 		assertEquals(Integer.valueOf(210), records.getSumOfBest(keys(0, List.of(Step.ECLIPSE, Step.BLUE))));
 
-		records.removeLastRun(ROOMS);
+		records.removeRun(any -> true, ROOMS);
 		assertTrue(records.getPersonalBest().isEmpty());
 		assertNull(records.getSumOfBest(keys(0, List.of(Step.ECLIPSE))));
 	}

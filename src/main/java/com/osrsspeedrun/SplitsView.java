@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
 import lombok.Value;
+import lombok.With;
 import net.runelite.api.Constants;
 
 /**
@@ -13,8 +14,9 @@ import net.runelite.api.Constants;
 @Value
 class SplitsView
 {
-	static final SplitsView EMPTY = new SplitsView(Route.MOONS, List.of(Route.MOONS), Map.of(), null, null, null, false, null, Run.Phase.WAITING, 0, 0, List.of(), List.of(), List.of(), "", Color.WHITE, Look.Preset.CLASSIC.look, null, 0, null, Color.WHITE, "-",
-		DeltaGraph.EMPTY, null, null, null, TimeFormat.TIME, List.of(), List.of(), true, RouteOptions.DEFAULT);
+	static final SplitsView EMPTY = new SplitsView(Route.MOONS, List.of(Route.MOONS), Map.of(), null, null, null, false, null, Run.Phase.WAITING, 0, 0, List.of(), List.of(), List.of(), List.of(), "", Color.WHITE, Look.CLASSIC, 0, null, Color.WHITE, "-",
+		DeltaGraph.EMPTY, null, null, null, TimeFormat.TIME, List.of(), List.of(), true, RouteOptions.DEFAULT,
+		new RouteOptions(TimeFormat.TIME, SplitTimes.TOTAL, ComparisonSource.PERSONAL_BEST, Look.CLASSIC, 5), List.of());
 
 	Route route;
 	/** Every route that can be chosen. */
@@ -39,20 +41,21 @@ class SplitsView
 	int ticks;
 	long tickNanos;
 	List<SplitRow> rows;
+	/** What to list instead of the rows, or nothing if there are few enough of them. */
+	List<SplitGroup> groups;
 	List<Split> splits;
 	/** The splits of the run this one is compared with, empty if there is none. */
 	List<Split> comparison;
 	String comparisonName;
 	Color comparisonColor;
+	@With
 	Look look;
-	/** The player's own look, kept while a preset is used, or null if there is none. */
-	@Nullable
-	Look customLook;
 	/** When the current split began, in ticks since the start of the run. */
 	int splitStart;
 	/** How long the current split took in the comparison, in ticks. */
 	@Nullable
 	Integer comparisonSegment;
+	@With
 	Color timerColor;
 	String personalBest;
 	DeltaGraph graph;
@@ -74,6 +77,12 @@ class SplitsView
 	boolean openCurrentSplit;
 	/** What the player chose for this route only. */
 	RouteOptions options;
+	/** The settings of the plugin, for what was not chosen. */
+	@With
+	RouteOptions pluginOptions;
+	/** The times of earlier versions of the route, oldest first. */
+	@With
+	List<Records.Outdated> outdated;
 
 	/**
 	 * The time to display. Between two game ticks it follows the real clock, so that it moves smoothly.

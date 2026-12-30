@@ -3,6 +3,7 @@ package com.osrsspeedrun;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import javax.annotation.Nullable;
 import lombok.experimental.UtilityClass;
 
@@ -46,6 +47,65 @@ class SplitNames
 	}
 
 	/**
+	 * @param start the key of the event that started the run, or null in the built-in route
+	 * @param steps the steps in the order of the run
+	 * @return what ends each step
+	 */
+	static List<String> getEnds(@Nullable String start, List<Step> steps)
+	{
+		List<String> ends = new ArrayList<>();
+		String before = start;
+		for (Step step : steps)
+		{
+			ends.add(isBossFight(before, step.getEvent()) ? "Death of " + before.substring(START.length(), before.length() - FIGHT.length()) : step.getName());
+			before = step.getEvent();
+		}
+		return ends;
+	}
+
+	/**
+	 * Puts each split in its room of the raid: a puzzle with the boss behind it, and all phases of the Wardens together.
+	 *
+	 * @param start the key of the event that started the run, or null in the built-in route
+	 * @param steps the steps in the order of the run
+	 * @return the name of the room of each step, or null for one in no room. Nothing if there are not at least two rooms.
+	 */
+	static List<String> getRooms(@Nullable String start, List<Step> steps)
+	{
+		List<String> rooms = new ArrayList<>();
+		String before = start;
+		String room = null;
+		for (Step step : steps)
+		{
+			room = findRoom(before, room);
+			rooms.add(room);
+			before = step.getEvent();
+		}
+		return rooms.stream().filter(Objects::nonNull).distinct().count() < 2 ? List.of() : rooms;
+	}
+
+	/**
+	 * @param room where the player was before this event
+	 * @return where they are after it
+	 */
+	@Nullable
+	private static String findRoom(@Nullable String event, @Nullable String room)
+	{
+		if (event == null || event.startsWith(GameEvent.Category.KILL_COUNT + ":"))
+		{
+			return null;
+		}
+		for (Map.Entry<String, String> path : BOSSES.entrySet())
+		{
+			if (isUse(event, PATH + path.getKey()) || event.equals(START + path.getValue() + FIGHT))
+			{
+				return path.getKey() + " + " + path.getValue();
+			}
+		}
+		return isUse(event, LAST_ROOM) || isWarden(event) ? "Wardens" : room;
+	}
+
+	/**
 	 * @param wardens how many of the two Wardens were fought before this split ends
 	 */
 	private static String describe(String before, Step step, int wardens)
@@ -58,7 +118,7 @@ class SplitNames
 			{
 				return room.getKey() + " puzzle";
 			}
-			if (before.equals(fight) && (event.startsWith(USE) && event.contains(PATH) || isUse(event, LAST_ROOM)))
+			if (before.equals(fight) && isBossFight(before, event))
 			{
 				return room.getValue() + " fight";
 			}
@@ -78,6 +138,28 @@ class SplitNames
 			return "Wardens phase 3";
 		}
 		return shorten(step.getName());
+	}
+
+	/**
+	 * Tells which splits end with the death of a boss, although the next event of the route is only the entrance after it.
+	 *
+	 * @param before the key of the event that begins the split
+	 * @param event the key of the event that ends it
+	 */
+	static boolean isBossFight(@Nullable String before, @Nullable String event)
+	{
+		return before != null && event != null
+			&& BOSSES.values().stream().anyMatch(boss -> before.equals(START + boss + FIGHT))
+			&& (event.startsWith(USE) && event.contains(PATH) || isUse(event, LAST_ROOM));
+	}
+
+	/**
+	 * @return whether the game says with this event that the boss of a split is dead
+	 */
+	static boolean isDeath(GameEvent event, String before)
+	{
+		return event.getCategory() == GameEvent.Category.STEP && event.getName().startsWith(ChatEvents.CHALLENGE_COMPLETE)
+			&& before.equals(START + event.getName().substring(ChatEvents.CHALLENGE_COMPLETE.length()) + FIGHT);
 	}
 
 	private static boolean isUse(String key, String target)

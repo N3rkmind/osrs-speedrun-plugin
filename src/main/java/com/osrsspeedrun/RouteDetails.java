@@ -76,6 +76,11 @@ class RouteDetails
 	@Nullable
 	List<Split> getRecordedRun(Route route)
 	{
+		if (route.hasOtherStarts())
+		{
+			// These are timed from when the start began, and only its end was recorded.
+			return null;
+		}
 		List<RecordedEvent> kept = events.stream().filter(RecordedEvent::isKept).collect(Collectors.toList());
 		if (kept.size() != route.getSteps().size() + 1 || kept.stream().anyMatch(line -> line.getTick() == null))
 		{
@@ -91,9 +96,29 @@ class RouteDetails
 			{
 				return null;
 			}
-			splits.add(new Split(route.getSteps().get(i - 1).getId(), ticks));
+			Split split = new Split(route.getSteps().get(i - 1).getId(), ticks);
+			Integer death = findDeath(kept.get(i - 1), kept.get(i));
+			splits.add(death == null ? split : split.withTicks(death - start).asKill(ticks));
 			last = ticks;
 		}
 		return last == 0 ? null : splits;
+	}
+
+	/**
+	 * @return when the boss died that was fought between these two events, or null if they are not a boss fight
+	 */
+	@Nullable
+	private Integer findDeath(RecordedEvent before, RecordedEvent after)
+	{
+		String fight = before.getEvent().getKey();
+		if (!SplitNames.isBossFight(fight, after.getEvent().getKey()))
+		{
+			return null;
+		}
+		return events.subList(events.indexOf(before), events.indexOf(after)).stream()
+			.filter(line -> line.getTick() != null && SplitNames.isDeath(line.getEvent(), fight))
+			.map(RecordedEvent::getTick)
+			.findFirst()
+			.orElse(null);
 	}
 }

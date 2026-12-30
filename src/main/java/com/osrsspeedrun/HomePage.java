@@ -4,18 +4,18 @@ import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import java.util.List;
 import java.util.Map;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import net.runelite.client.ui.FontManager;
 
 /**
- * The first page of the side panel: the look of the timer, and a grid of the speedruns to choose from.
+ * The first page of the side panel: a grid of the speedruns to choose from.
  */
 class HomePage extends JPanel
 {
 	private final SpeedrunPanel.Controller controller;
 	private final Runnable onOpenTimer;
-	private final LookChooser looks;
 	private final JPanel grid = new JPanel(new GridLayout(0, 2, 7, 7));
 
 	private List<Route> shownRoutes = List.of();
@@ -40,27 +40,23 @@ class HomePage extends JPanel
 		question.setFont(FontManager.getRunescapeFont());
 		question.setForeground(Stone.DIMMED);
 
-		looks = new LookChooser(controller::choose);
-
-		JPanel choices = new JPanel(new BorderLayout(0, 10));
-		choices.setOpaque(false);
-		choices.add(looks, BorderLayout.NORTH);
-		choices.add(question, BorderLayout.SOUTH);
-
 		JPanel header = new JPanel(new BorderLayout(0, 8));
 		header.setOpaque(false);
 		header.add(title, BorderLayout.CENTER);
 		header.add(Icons.button(Icons.SETTINGS, "Settings", onOpenSettings), BorderLayout.EAST);
-		header.add(choices, BorderLayout.SOUTH);
+		header.add(question, BorderLayout.SOUTH);
 		add(header, BorderLayout.NORTH);
 
 		grid.setOpaque(false);
 		add(grid, BorderLayout.CENTER);
+
+		JButton create = Stone.button("+ New speedrun", () -> controller.setRecording(true));
+		create.setToolTipText("Do a run once and choose its splits");
+		add(create, BorderLayout.SOUTH);
 	}
 
 	void show(SplitsView view)
 	{
-		looks.show(view.getLook(), view.getCustomLook());
 		int ticks = view.getPhase() == Run.Phase.RUNNING ? view.getTicks() : -1;
 		if (view.getRoutes().equals(shownRoutes) && view.getRoute().equals(shownRoute)
 			&& view.getPersonalBests().equals(shownBests) && view.getFormat() == shownFormat && ticks == shownTicks)
@@ -112,10 +108,13 @@ class HomePage extends JPanel
 				}
 				onOpenTimer.run();
 			});
+			if (route.isVerified())
+			{
+				tile.setVerified(route.getVersion());
+			}
 			controller.loadPicture(route, tile::setPicture);
 			grid.add(tile);
 		}
-		grid.add(new RouteTile(null, () -> controller.setRecording(true)));
 		revalidate();
 		repaint();
 	}

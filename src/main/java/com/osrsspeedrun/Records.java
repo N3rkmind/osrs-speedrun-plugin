@@ -5,21 +5,60 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import javax.annotation.Nullable;
+import lombok.Getter;
+import lombok.Value;
 
 /**
  * The best run and the fastest segments of one account on one route. Saved as JSON, so renaming a field loses saved records.
  */
 class Records
 {
-	/** More runs than this are not kept, which limits the size of the saved data. */
-	static final int MAX_HISTORY = 50;
+	/** The most runs that can be kept, which limits the size of the saved data. */
+	static final int MAX_HISTORY = 25;
 
 	private List<Split> personalBest = new ArrayList<>();
 	/** The last finished runs, oldest first. */
 	private List<List<Split>> history = new ArrayList<>();
 	private Map<String, Integer> bestSegments = new HashMap<>();
+	/** The version of the route all of these were timed with, see {@link Route#getVersion}. The first one was saved without it. */
+	private int version = 1;
+	/** What was timed with the versions before, oldest first. Nothing is compared with it. */
+	@Getter
+	private List<Outdated> outdated = new ArrayList<>();
+
+	/** The times of an earlier version of a route, whose steps can differ from those of today. */
+	@Value
+	static class Outdated
+	{
+		int version;
+		List<Split> personalBest;
+		List<List<Split>> history;
+	}
+
+	/**
+	 * Sets the times of an earlier version apart, and starts over.
+	 *
+	 * @param current the version the route has now
+	 */
+	void update(int current)
+	{
+		if (version >= current)
+		{
+			return;
+		}
+		if (outdated != null && personalBest != null && history != null && !personalBest.isEmpty())
+		{
+			outdated.add(new Outdated(version, personalBest, history));
+		}
+		personalBest = new ArrayList<>();
+		history = new ArrayList<>();
+		bestSegments = new HashMap<>();
+		version = current;
+	}
 
 	/**
 	 * The best run, to compare splits with. If it was saved before the chest became a step, it has no time for it.
@@ -50,7 +89,9 @@ class Records
 	{
 		List<Split> average = new ArrayList<>();
 		List<Split> lastRun = history.get(history.size() - 1);
-		List<List<Split>> runs = history.stream().map(run -> rooms.arrangeLike(run, lastRun)).collect(Collectors.toList());
+		List<List<Split>> runs = history.stream().map(run -> rooms.arrangeLike(run, lastRun))
+			.filter(run -> isTimedLike(run, lastRun))
+			.collect(Collectors.toList());
 		for (int i = 0; i < lastRun.size(); i++)
 		{
 			int position = i;
@@ -58,9 +99,22 @@ class Records
 			List<Split> used = known.isEmpty() ? List.of(lastRun.get(i)) : known;
 			int ticks = (int) Math.round(used.stream().mapToInt(Split::getTicks).average().orElse(0));
 			Split split = lastRun.get(i).withTicks(ticks);
+			if (lastRun.get(i).isKill())
+			{
+				split = split.asKill((int) Math.round(used.stream().mapToInt(Split::getNextStart).average().orElse(ticks)));
+			}
 			average.add(known.isEmpty() ? split.asMissed() : split);
 		}
 		return average;
+	}
+
+	/**
+	 * @return whether both runs have the ways between the rooms in the same splits
+	 */
+	private static boolean isTimedLike(List<Split> run, List<Split> other)
+	{
+		return run.size() == other.size() && IntStream.range(0, run.size())
+			.allMatch(i -> run.get(i).isKill() == other.get(i).isKill() || run.get(i).isMissed() || other.get(i).isMissed());
 	}
 
 	/**
@@ -68,7 +122,8 @@ class Records
 	 */
 	List<List<Split>> getHistory(int count)
 	{
-		return List.copyOf(history.subList(Math.max(0, history.size() - count), history.size()));
+		// More of them can have been saved, or chosen in the settings, before the limit was lowered.
+		return List.copyOf(history.subList(Math.max(0, history.size() - Math.min(count, MAX_HISTORY)), history.size()));
 	}
 
 	/**
@@ -140,15 +195,13 @@ class Records
 	}
 
 	/**
+	 * @param keep how many of the last runs to keep, with this one
 	 * @return whether the finished run is a new personal best
 	 */
-	boolean addRun(List<Split> splits)
+	boolean addRun(List<Split> splits, int keep)
 	{
 		history.add(new ArrayList<>(splits));
-		if (history.size() > MAX_HISTORY)
-		{
-			history.remove(0);
-		}
+		keepLast(keep);
 		if (personalBest.size() == splits.size() && last(personalBest) <= last(splits))
 		{
 			return false;
@@ -158,12 +211,36 @@ class Records
 	}
 
 	/**
-	 * Takes back the last finished run, for a time that is wrong. The personal best and the fastest segments are then
-	 * those of the runs that are left, if they were from this one.
+	 * Erases all but the last runs. The personal best and the fastest segments stay, because they are saved apart.
+	 *
+	 * @return whether there was anything to erase
 	 */
-	void removeLastRun(Rooms rooms)
+	boolean keepLast(int count)
 	{
-		List<Split> removed = history.remove(history.size() - 1);
+		List<List<Split>> older = history.subList(0, Math.max(0, history.size() - Math.min(count, MAX_HISTORY)));
+		boolean erased = !older.isEmpty();
+		older.clear();
+		return erased;
+	}
+
+	/**
+	 * Takes back a finished run, for a time that is wrong. The personal best and the fastest segments are then those of
+	 * the runs that are left, if they were from this one.
+	 *
+	 * @param which finds the run. Only the last one it is true for is removed
+	 */
+	void removeRun(Predicate<List<Split>> which, Rooms rooms)
+	{
+		int position = history.size() - 1;
+		while (position >= 0 && !which.test(history.get(position)))
+		{
+			position--;
+		}
+		if (position < 0)
+		{
+			return;
+		}
+		List<Split> removed = history.remove(position);
 		if (personalBest.equals(removed))
 		{
 			personalBest = history.stream()
@@ -197,10 +274,11 @@ class Records
 		}
 	}
 
-	private static String getSegmentKey(List<Split> run, int position, Rooms rooms)
+	static String getSegmentKey(List<Split> run, int position, Rooms rooms)
 	{
 		List<Integer> order = rooms.isFlexible() ? rooms.getOrder(run) : null;
-		return order == null ? segmentKey(position, run.get(position).getStep()) : rooms.getSegmentKey(order, position + 1);
+		return order == null ? segmentKey(position, run.get(position).getStep())
+			: rooms.getSegmentKey(order, position + 1, run.get(position).isKill(), position > 0 && run.get(position - 1).isKill());
 	}
 
 	/**
@@ -211,6 +289,8 @@ class Records
 		return personalBest != null
 			&& bestSegments != null
 			&& history != null
+			&& outdated != null
+			&& outdated.stream().allMatch(old -> old != null && old.getPersonalBest() != null && !old.getPersonalBest().isEmpty())
 			&& areValid(personalBest, route)
 			&& history.stream().allMatch(run -> run != null && areValid(run, route));
 	}

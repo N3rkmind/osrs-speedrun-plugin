@@ -9,6 +9,18 @@ import org.junit.Test;
 
 public class KnownEventsTest
 {
+	@Test
+	public void remembersWhatWasUsedLately()
+	{
+		KnownEvents events = new KnownEvents();
+		GameEvent rock = GameEvent.interaction("Inspect", "Rock");
+		GameEvent driftwood = GameEvent.interaction("Inspect", "Driftwood");
+		events.use(rock);
+		events.use(driftwood);
+		events.use(rock);
+		assertEquals(List.of(rock, driftwood), events.getUsed());
+	}
+
 	private final KnownEvents known = new KnownEvents();
 
 	@Test

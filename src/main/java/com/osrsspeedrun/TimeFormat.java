@@ -35,9 +35,9 @@ public enum TimeFormat
 		}
 
 		@Override
-		String elapsedSplit(SplitsView view)
+		String elapsedSince(SplitsView view, int start)
 		{
-			return millis(view.getElapsedMillis() - (long) view.getSplitStart() * Constants.GAME_TICK_LENGTH);
+			return millis(view.getElapsedMillis() - (long) start * Constants.GAME_TICK_LENGTH);
 		}
 	},
 	TICKS("Game ticks")
@@ -61,9 +61,9 @@ public enum TimeFormat
 		}
 
 		@Override
-		String elapsedSplit(SplitsView view)
+		String elapsedSince(SplitsView view, int start)
 		{
-			return ticks(view.getTicks() - view.getSplitStart());
+			return ticks(view.getTicks() - start);
 		}
 	};
 
@@ -79,9 +79,17 @@ public enum TimeFormat
 	abstract String elapsed(SplitsView view);
 
 	/**
+	 * @param start in ticks since the start of the run
+	 */
+	abstract String elapsedSince(SplitsView view, int start);
+
+	/**
 	 * @return the time spent so far on the current split alone
 	 */
-	abstract String elapsedSplit(SplitsView view);
+	String elapsedSplit(SplitsView view)
+	{
+		return elapsedSince(view, view.getSplitStart());
+	}
 
 	@Override
 	public String toString()

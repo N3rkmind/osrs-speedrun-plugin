@@ -10,7 +10,7 @@ import lombok.experimental.UtilityClass;
 import net.runelite.client.ui.FontManager;
 
 /**
- * Draws the end of a run around the timer: a sweep of light for any run, with gold and confetti for a personal best.
+ * Draws the end of a run around the timer, in gold for a personal best. See {@link FinishEffect}.
  */
 @UtilityClass
 class FinishPainter
@@ -18,18 +18,49 @@ class FinishPainter
 	static final int BANNER_HEIGHT = 46;
 	static final int COUNTDOWN_HEIGHT = 5;
 
-	private static final Color FINISH = new Color(0x7FD4FF);
-	private static final Color[] CONFETTI = {SplitsPainter.GOLD, SplitsPainter.AHEAD, FINISH, new Color(0xE29BFF), new Color(0xFF9F45)};
-
 	private static final int SWEEP_MILLIS = 900;
-	private static final int SWEEP_WIDTH = 70;
+	private static final int SLOW_SWEEP_MILLIS = 1800;
+	private static final int SWEEP_HEIGHT = 70;
 	private static final int POP_MILLIS = 350;
-	private static final int FINISH_GLOW_MILLIS = 2500;
+	private static final int BUMP_MILLIS = 500;
+	/** How much larger the timer is at the top of the bump. */
+	private static final double BUMP = 0.06;
+	private static final int SLOWER_GLOW_MILLIS = 1200;
+	private static final int FASTER_GLOW_MILLIS = 2400;
 	private static final int BEST_GLOW_MILLIS = 8000;
 	private static final int PULSE_MILLIS = 1200;
-	private static final int CONFETTI_MILLIS = 4000;
-	private static final int CONFETTI_COUNT = 80;
-	private static final float GRAVITY = 160;
+	/** The light that rises over the timer. */
+	private static final int RISE_MILLIS = 600;
+	private static final int RISE_HEIGHT = 60;
+	private static final int BEST_RISES = 3;
+	private static final int LINES_MILLIS = 1800;
+	private static final int BEST_LINES_MILLIS = 4500;
+	/** How far the lines shoot out above the timer. */
+	private static final int LINES_ABOVE = 40;
+	/** The lines are made of blocks, with a gap between them. */
+	private static final int BLOCK = 4;
+
+	/**
+	 * Makes what is drawn next grow and shrink back once, around its middle, unless the run is a personal best.
+	 *
+	 * @param height that of the timer with everything under it
+	 */
+	static void bump(Graphics2D graphics, Finish finish, FinishEffect effect, int width, int height)
+	{
+		if (effect == FinishEffect.NONE || !finish.isCounted() || finish.isPersonalBest())
+		{
+			return;
+		}
+		double scale = getBump(finish.getAgeMillis());
+		graphics.translate(width / 2.0, height / 2.0);
+		graphics.scale(scale, scale);
+		graphics.translate(-width / 2.0, -height / 2.0);
+	}
+
+	static double getBump(long age)
+	{
+		return age <= 0 || age >= BUMP_MILLIS ? 1 : 1 + BUMP * Math.sin(Math.PI * age / BUMP_MILLIS);
+	}
 
 	/**
 	 * Draws the banner, which stays as long as the timer does.
@@ -45,15 +76,34 @@ class FinishPainter
 		// The title starts large and settles to its size.
 		float pop = animated ? Math.max(0, 1 - finish.getAgeMillis() / (float) POP_MILLIS) : 0;
 		Font font = FontManager.getRunescapeBoldFont();
-		graphics.setFont(font.deriveFont(font.getSize2D() * (1 + pop)));
-		drawCentered(graphics, !finish.isCounted() ? "Not counted" : finish.isPersonalBest() ? "NEW PERSONAL BEST!" : "Run complete", y + 20, width, color);
+		String title = getTitle(finish);
+		float room = (width - 6) / (float) graphics.getFontMetrics(font).stringWidth(title);
+		graphics.setFont(font.deriveFont(font.getSize2D() * Math.min(1 + pop, Math.max(1, room))));
+		drawCentered(graphics, title, y + 20, width, color);
 		graphics.setFont(FontManager.getRunescapeFont());
 		drawCentered(graphics, SplitsPainter.fit(graphics, finish.getDetail(), width - 8), y + 38, width, Color.WHITE);
 	}
 
-	private static Color getColor(Finish finish)
+	private static String getTitle(Finish finish)
 	{
-		return !finish.isCounted() ? SplitsPainter.BEHIND : finish.isPersonalBest() ? SplitsPainter.GOLD : FINISH;
+		if (!finish.isCounted())
+		{
+			return "Not counted";
+		}
+		switch (finish.getOutcome())
+		{
+			case BEST:
+				return "NEW PERSONAL BEST!";
+			case FASTER:
+				return "Better than average!";
+			default:
+				return "Run complete";
+		}
+	}
+
+	static Color getColor(Finish finish)
+	{
+		return finish.isCounted() ? finish.getOutcome().getColor() : SplitsPainter.BEHIND;
 	}
 
 	/**
@@ -72,20 +122,48 @@ class FinishPainter
 	/**
 	 * Draws the moving part over the timer and its banner.
 	 */
-	static void paintEffects(Graphics2D graphics, Finish finish, int width, int height)
+	static void paintEffects(Graphics2D graphics, Finish finish, FinishEffect effect, int width, int height)
 	{
-		long age = finish.getAgeMillis();
-		Color color = finish.isPersonalBest() ? SplitsPainter.GOLD : FINISH;
-		paintGlow(graphics, color, age, finish.isPersonalBest() ? BEST_GLOW_MILLIS : FINISH_GLOW_MILLIS, width, height);
-		paintSweep(graphics, color, age, width, height);
-		if (finish.isPersonalBest())
+		if (effect == FinishEffect.NONE)
 		{
-			paintSweep(graphics, color, age - SWEEP_MILLIS, width, height);
-			paintConfetti(graphics, age, width, height);
+			return;
+		}
+		long age = finish.getAgeMillis();
+		Outcome outcome = finish.getOutcome();
+		Color color = outcome.getColor();
+		boolean best = outcome == Outcome.BEST;
+		if (outcome == Outcome.SLOWER)
+		{
+			paintGlow(graphics, color, 120, age, SLOWER_GLOW_MILLIS, width, height);
+			paintSweep(graphics, color, 70, age, SWEEP_MILLIS, width, height);
+		}
+		else if (outcome == Outcome.FASTER)
+		{
+			paintGlow(graphics, color, 150, age, FASTER_GLOW_MILLIS, width, height);
+			paintSweep(graphics, color, 130, age, SLOW_SWEEP_MILLIS, width, height);
+		}
+		else
+		{
+			paintGlow(graphics, color, 230, age, BEST_GLOW_MILLIS, width, height);
+			for (int i = 0; i < BEST_RISES; i++)
+			{
+				paintRise(graphics, color, age - i * RISE_MILLIS, width, height);
+			}
+		}
+		if (effect == FinishEffect.SPEED_LINES)
+		{
+			if (best)
+			{
+				paintSpeedLines(graphics, color, age, BEST_LINES_MILLIS, 35, width, height);
+			}
+			else
+			{
+				paintSpeedLines(graphics, color, age, LINES_MILLIS, outcome == Outcome.FASTER ? 24 : 14, width, height);
+			}
 		}
 	}
 
-	private static void paintGlow(Graphics2D graphics, Color color, long age, int duration, int width, int height)
+	private static void paintGlow(Graphics2D graphics, Color color, int strength, long age, int duration, int width, int height)
 	{
 		if (age >= duration)
 		{
@@ -96,45 +174,80 @@ class FinishPainter
 		graphics.setStroke(new BasicStroke(1));
 		for (int ring = 0; ring < 5; ring++)
 		{
-			graphics.setColor(withAlpha(color, (int) (230 * pulse * fade * (5 - ring) / 5)));
+			graphics.setColor(withAlpha(color, (int) (strength * pulse * fade * (5 - ring) / 5)));
 			graphics.drawRect(-ring, -ring, width - 1 + 2 * ring, height - 1 + 2 * ring);
 		}
 	}
 
-	private static void paintSweep(Graphics2D graphics, Color color, long age, int width, int height)
+	/** Draws a light that goes down over the timer once. */
+	private static void paintSweep(Graphics2D graphics, Color color, int strength, long age, int duration, int width, int height)
 	{
-		if (age < 0 || age >= SWEEP_MILLIS)
+		if (age >= duration)
 		{
 			return;
 		}
-		int right = (int) ((width + SWEEP_WIDTH) * age / SWEEP_MILLIS);
-		int left = right - SWEEP_WIDTH;
-		int from = Math.max(0, left);
-		int to = Math.min(width, right);
-		graphics.setPaint(new GradientPaint(left, 0, withAlpha(color, 0), right, 0, withAlpha(color, 150)));
-		graphics.fillRect(from, 0, to - from, height);
+		int bottom = (int) ((height + SWEEP_HEIGHT) * age / duration);
+		int top = bottom - SWEEP_HEIGHT;
+		int from = Math.max(0, top);
+		int to = Math.min(height, bottom);
+		graphics.setPaint(new GradientPaint(0, top, withAlpha(color, 0), 0, bottom, withAlpha(color, strength)));
+		graphics.fillRect(0, from, width, to - from);
 	}
 
-	private static void paintConfetti(Graphics2D graphics, long age, int width, int height)
+	private static void paintRise(Graphics2D graphics, Color color, long age, int width, int height)
 	{
-		if (age >= CONFETTI_MILLIS)
+		if (age < 0 || age >= RISE_MILLIS)
 		{
 			return;
 		}
-		// The same seed on every frame gives each piece the same path.
-		Random random = new Random(1);
-		float seconds = age / 1000f;
-		int alpha = (int) (255 * Math.min(1, 2 * (1 - age / (float) CONFETTI_MILLIS)));
-		for (int i = 0; i < CONFETTI_COUNT; i++)
+		int top = height - (int) ((height + RISE_HEIGHT) * age / RISE_MILLIS);
+		int from = Math.max(0, top);
+		int to = Math.min(height, top + RISE_HEIGHT);
+		graphics.setPaint(new GradientPaint(0, top, withAlpha(color, 170), 0, top + RISE_HEIGHT, withAlpha(color, 0)));
+		graphics.fillRect(0, from, width, to - from);
+		if (top >= 0)
 		{
-			float speedX = (random.nextFloat() - 0.5f) * 260;
-			float speedY = -60 - random.nextFloat() * 200;
-			float spin = 4 + random.nextFloat() * 8;
-			int x = Math.round(width / 2f + speedX * seconds);
-			int y = Math.round(height - BANNER_HEIGHT + speedY * seconds + GRAVITY / 2 * seconds * seconds);
-			int pieceHeight = 1 + Math.round(5 * Math.abs((float) Math.cos(spin * seconds)));
-			graphics.setColor(withAlpha(CONFETTI[i % CONFETTI.length], alpha));
-			graphics.fillRect(x, y, 4, pieceHeight);
+			graphics.setColor(withAlpha(Color.WHITE, 200));
+			graphics.fillRect(0, top, width, 2);
+		}
+	}
+
+	/** Lines of blocks that shoot up over the timer and out of it, again and again until the time is over. */
+	private static void paintSpeedLines(Graphics2D graphics, Color color, long age, int duration, int count, int width, int height)
+	{
+		if (age >= duration)
+		{
+			return;
+		}
+		// The same seed on every frame gives each line the same path.
+		Random random = new Random(1);
+		float fade = Math.min(1, 3 * (1 - age / (float) duration));
+		for (int i = 0; i < count; i++)
+		{
+			int x = random.nextInt(Math.max(1, width / 3)) * 3;
+			int blocks = 4 + random.nextInt(9);
+			int length = blocks * (BLOCK + 1);
+			float speed = 0.25f + random.nextFloat() * 0.35f;
+			int way = height + LINES_ABOVE + length;
+			float done = age * speed - random.nextInt(way);
+			if (done < 0)
+			{
+				continue;
+			}
+			int head = height - (int) (done % way);
+			for (int block = 0; block < blocks; block++)
+			{
+				int y = head + block * (BLOCK + 1);
+				if (y + BLOCK > height || y < -LINES_ABOVE)
+				{
+					continue;
+				}
+				// Above the timer they dissolve.
+				float above = y < 0 ? 1 + y / (float) LINES_ABOVE : 1;
+				int alpha = (int) (230 * fade * above * (blocks - block) / blocks);
+				graphics.setColor(withAlpha(block == 0 ? Color.WHITE : color, alpha));
+				graphics.fillRect(x, y, 2, BLOCK);
+			}
 		}
 	}
 
