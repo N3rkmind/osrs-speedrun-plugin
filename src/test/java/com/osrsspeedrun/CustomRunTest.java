@@ -163,14 +163,14 @@ public class CustomRunTest
 		for (int i = 0; i < 5; i++)
 		{
 			// Only those after a known split have a time of their own.
-			assertEquals(i == 0 || i > 2, records.addSegment(run.getSplits(), i));
+			assertEquals(i == 0 || i > 2, records.addSegment(run.getSplits(), i, run.getSegmentKeys().get(i)));
 		}
 		assertTrue(records.addRun(run.getSplits()));
 		Records loaded = new Gson().fromJson(new Gson().toJson(records), Records.class);
 		assertTrue(loaded.isValid(route));
 		assertTrue(loaded.hasPersonalBest(route));
 		assertEquals(records.getPersonalBest(), loaded.getPersonalBest());
-		assertTrue(loaded.getComparison(ComparisonSource.AVERAGE, 5).get(1).isMissed());
+		assertTrue(loaded.getComparison(ComparisonSource.AVERAGE, 5, run.getRooms()).get(1).isMissed());
 		for (SplitTimes times : SplitTimes.values())
 		{
 			List<SplitRow> rows = SplitRows.build(run, route, loaded.getPersonalBest(), Set.of(), TimeFormat.TICKS, times);
@@ -179,7 +179,7 @@ public class CustomRunTest
 			assertEquals(times == SplitTimes.TOTAL ? "30" : "-", rows.get(2).getTime());
 		}
 		assertEquals(4, DeltaGraph.build(run, loaded.getPersonalBest(), Set.of()).getPoints().size());
-		loaded.removeLastRun();
+		loaded.removeLastRun(run.getRooms());
 		assertFalse(loaded.hasPersonalBest(route));
 	}
 

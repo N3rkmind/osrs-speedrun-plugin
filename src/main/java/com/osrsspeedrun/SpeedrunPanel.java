@@ -327,7 +327,7 @@ class SpeedrunPanel extends PluginPanel
 			case FINISHED:
 				return "Finished. Same start to go again";
 			default:
-				return "Starts at: " + view.getRoute().getStartName() + (view.getMode() == null ? "" : " (" + view.getMode() + ")");
+				return "Starts at: " + (new Rooms(view.getRoute()).getStarts().size() > 1 ? "The path you enter first" : view.getRoute().getStartName()) + (view.getMode() == null ? "" : " (" + view.getMode() + ")");
 		}
 	}
 }

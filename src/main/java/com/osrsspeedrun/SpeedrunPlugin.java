@@ -374,7 +374,7 @@ public class SpeedrunPlugin extends Plugin
 			return;
 		}
 		List<Route> fitting = customRoutes.stream()
-			.filter(other -> other.getStartEvent().equals(route.getStartEvent()) && getMode(other) == mode)
+			.filter(other -> other.sharesStart(route) && getMode(other) == mode)
 			.collect(Collectors.toList());
 		if (fitting.size() == 1)
 		{
@@ -782,12 +782,36 @@ public class SpeedrunPlugin extends Plugin
 			.orElse(null);
 	}
 
+	/**
+	 * @return the keys of the records of all segments, in the order in which they are shown
+	 */
+	private List<String> getSegmentKeys()
+	{
+		if (run instanceof CustomRun)
+		{
+			return ((CustomRun) run).getSegmentKeys();
+		}
+		List<String> keys = new ArrayList<>();
+		run.getSplits().forEach(split -> keys.add(Records.segmentKey(keys.size(), split.getStep())));
+		SplitRows.remaining(run, route, comparison).forEach(step -> keys.add(Records.segmentKey(keys.size(), step.getId())));
+		return keys;
+	}
+
+	/**
+	 * @return a finished run with its rooms in the order of the current one, so that each is compared with itself
+	 */
+	private List<Split> arrange(List<Split> finished)
+	{
+		return run instanceof CustomRun ? ((CustomRun) run).getRooms().arrange(finished, ((CustomRun) run).getOrder()) : finished;
+	}
+
 	private void saveNewSegments()
 	{
 		List<Split> splits = run.getSplits();
+		List<String> keys = getSegmentKeys();
 		for (int i = 0; i < splits.size(); i++)
 		{
-			if (records.addSegment(splits, i))
+			if (records.addSegment(splits, i, keys.get(i)))
 			{
 				goldSplits.add(splits.get(i).getStep());
 			}
@@ -824,7 +848,7 @@ public class SpeedrunPlugin extends Plugin
 		{
 			return;
 		}
-		records.removeLastRun();
+		records.removeLastRun(new Rooms(route));
 		saveRecords();
 		loadRecords();
 	}
@@ -845,7 +869,11 @@ public class SpeedrunPlugin extends Plugin
 
 	private void chooseComparison()
 	{
-		comparison = records.getComparison(options().getComparison(config), config.historySize());
+		comparison = records.getComparison(options().getComparison(config), config.historySize(), new Rooms(route));
+		if (run instanceof CustomRun)
+		{
+			((CustomRun) run).expect(comparison);
+		}
 		ComparisonSource source = records.getHistory(1).isEmpty() ? ComparisonSource.PERSONAL_BEST : options().getComparison(config);
 		comparisonName = source.getShortName();
 		comparisonColor = source == ComparisonSource.PERSONAL_BEST ? SplitsPainter.GOLD : SplitsPainter.AVERAGE;
@@ -985,7 +1013,8 @@ public class SpeedrunPlugin extends Plugin
 		}
 		for (int i = 0; i < splits.size(); i++)
 		{
-			records.addSegment(splits, i);
+			// It was done in the order of the route.
+			records.addSegment(splits, i, Records.segmentKey(i, splits.get(i).getStep()));
 		}
 		records.addRun(splits);
 		saveRecords();
@@ -1298,17 +1327,19 @@ public class SpeedrunPlugin extends Plugin
 
 	private void updateView()
 	{
+		List<Split> comparison = arrange(this.comparison);
+		List<String> segments = getSegmentKeys();
 		DeltaGraph graph = DeltaGraph.build(run, comparison, goldSplits);
 		List<SplitRow> rows = SplitRows.build(run, route, comparison, goldSplits, options().getTimeFormat(config), options().getSplitTimes(config));
 		List<Split> splits = run.getSplits();
 		int splitStart = splits.isEmpty() ? 0 : splits.get(splits.size() - 1).getTicks();
-		List<Step> order = rows.stream().map(SplitRow::getStep).collect(Collectors.toList());
+		List<List<Split>> history = records.getHistory(config.historySize()).stream().map(this::arrange).collect(Collectors.toList());
 		view = new SplitsView(route, getRoutes(), describePersonalBests(), recording == null ? null : recording.getView(), getMode(route), warning,
-			customRoutes.stream().anyMatch(other -> !other.equals(route) && other.getStartEvent().equals(route.getStartEvent())), RaidMode.ofCount(route), run.getPhase(), run.getTicks(), System.nanoTime(),
+			customRoutes.stream().anyMatch(other -> !other.equals(route) && other.sharesStart(route)), RaidMode.ofCount(route), run.getPhase(), run.getTicks(), System.nanoTime(),
 			rows, List.copyOf(splits), List.copyOf(comparison), comparisonName, comparisonColor, getLook(), customLook, splitStart, SplitRows.currentSegment(run, comparison), getTimerColor(graph), getPersonalBestText(),
 			graph, SplitRows.previousSegment(run, comparison),
-			records.getBestPossibleTime(run.getSplits(), run.getTicks(), SplitRows.remaining(run, route, comparison)),
-			records.getSumOfBest(order), options().getTimeFormat(config), records.getHistory(config.historySize()), records.getPersonalBest(), config.openCurrentSplit(), options());
+			records.getBestPossibleTime(run.getSplits(), run.getTicks(), segments.subList(splits.size(), segments.size())),
+			records.getSumOfBest(segments), options().getTimeFormat(config), List.copyOf(history), arrange(records.getPersonalBest()), config.openCurrentSplit(), options());
 	}
 
 	/**

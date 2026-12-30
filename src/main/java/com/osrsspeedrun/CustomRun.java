@@ -1,16 +1,18 @@
 package com.osrsspeedrun;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 import lombok.Getter;
 import lombok.Value;
 
 /**
- * Follows one run of a custom route. Its steps must happen in order, except the two Wardens of the Tombs of Amascut, and any other event is ignored.
+ * Follows one run of a custom route. Its steps must happen in order, and any other event is ignored.
+ * Only the paths of the Tombs of Amascut and its two Wardens can come in another order.
  * If a lap starts at the end of another, the end of one is also the start of the next.
  */
 class CustomRun extends Run
@@ -19,6 +21,11 @@ class CustomRun extends Run
 
 	private final Route route;
 	private final boolean lap;
+	@Getter
+	private final Rooms rooms;
+	/** The order in which the events are expected, starting with the one that starts the run. See {@link Rooms}. */
+	@Getter
+	private List<Integer> order;
 	/** Everything that happened since the start, also what is no split. */
 	@Getter
 	private final List<Past> past = new ArrayList<>();
@@ -41,6 +48,8 @@ class CustomRun extends Run
 	{
 		this.route = route;
 		lap = route.isLap();
+		rooms = new Rooms(route);
+		order = rooms.getUsualOrder();
 	}
 
 	/**
@@ -93,11 +102,16 @@ class CustomRun extends Run
 		String key = event.getKey();
 		if (phase == Phase.RUNNING)
 		{
-			Step next = findNext(event);
-			if (next != null)
+			List<Integer> found = findOrder(event, order, splits.size() + 1);
+			if (found != null)
 			{
-				skipUses(next);
-				splits.add(new Split(next.getId(), ticks));
+				order = found;
+				// What was expected before this went unnoticed.
+				while (!event.completes(rooms.getKey(order.get(splits.size() + 1))))
+				{
+					splits.add(rooms.createSplit(order, splits.size() + 1, ticks, true));
+				}
+				splits.add(rooms.createSplit(order, splits.size() + 1, ticks, false));
 				if (splits.size() < route.getSteps().size())
 				{
 					return Event.SPLIT;
@@ -130,82 +144,106 @@ class CustomRun extends Run
 			}
 		}
 
-		if (!event.completes(route.getStartEvent()))
+		int position = rooms.findStart(event);
+		if (position < 0)
 		{
 			return Event.NONE;
 		}
-		boolean announcement = !key.equals(route.getStartEvent());
-		if (phase == Phase.RUNNING && announcement && !announced)
+		boolean announcement = !key.equals(rooms.getKey(position));
+		boolean again = phase == Phase.RUNNING && position == order.get(0);
+		if (again && announcement && !announced)
 		{
 			// The use that led here already started the run, as the player entered.
 			announced = true;
 			return Event.NONE;
 		}
-		if (phase == Phase.RUNNING && !announcement && useMissed)
+		if (again && !announcement && useMissed)
 		{
 			// Only noticed after the announcement it led to.
 			return Event.NONE;
 		}
 		start();
+		order = rooms.startWith(order, position);
 		announced = announcement;
 		useMissed = announcement;
 		return Event.STARTED;
 	}
 
 	/**
-	 * @return the steps that did not happen yet, in the order of the route
+	 * Expects the paths that are left in the order of the run this one is compared with.
+	 */
+	void expect(List<Split> comparison)
+	{
+		List<Integer> usual = rooms.isFlexible() ? rooms.getOrder(comparison) : null;
+		if (usual != null && splits.isEmpty())
+		{
+			order = phase == Phase.WAITING ? usual : rooms.startWith(usual, order.get(0));
+		}
+	}
+
+	/**
+	 * @return the steps that did not happen yet, in the order they are expected
 	 */
 	List<Step> getMissing()
 	{
-		return route.getSteps().stream().filter(step -> !isDone(step)).collect(Collectors.toList());
+		List<Step> missing = new ArrayList<>();
+		for (int place = splits.size() + 1; place < order.size(); place++)
+		{
+			missing.add(rooms.getStep(order, place));
+		}
+		return missing;
 	}
 
 	/**
-	 * @return the step this event completes now, or null if it is not its turn
+	 * Finds an order in which this event is what comes next, or comes after uses that went unnoticed.
+	 *
+	 * @param place the first place in the order that is still open
+	 * @return the order, or null if it is not the turn of this event
 	 */
 	@Nullable
-	private Step findNext(GameEvent event)
+	private List<Integer> findOrder(GameEvent event, List<Integer> order, int place)
 	{
-		List<Step> missing = getMissing();
-		Step next = findNext(event, missing);
-		if (next != null || lap || isUse(event.getKey()))
+		if (place >= order.size())
 		{
-			return next;
+			return null;
+		}
+		List<List<Integer>> orders = new ArrayList<>();
+		orders.add(order);
+		if (rooms.isEntrance(order.get(place)))
+		{
+			for (int from = place + 1; from < order.size(); from++)
+			{
+				if (rooms.isEntrance(order.get(from)))
+				{
+					orders.add(rooms.move(order, from, place));
+				}
+			}
+		}
+		for (List<Integer> each : orders)
+		{
+			String expected = rooms.getKey(each.get(place));
+			if (event.completes(expected))
+			{
+				return each;
+			}
+			if (place + 1 < each.size() && event.getKey().equals(rooms.getKey(each.get(place + 1))) && isEitherOrder(expected, event.getKey()))
+			{
+				List<Integer> swapped = new ArrayList<>(each);
+				Collections.swap(swapped, place, place + 1);
+				return swapped;
+			}
+		}
+		if (lap || isUse(event.getKey()))
+		{
+			return null;
 		}
 		// The use of something can go unnoticed. What the game announces after it shows that the run went on.
-		int uses = 0;
-		while (uses < missing.size() && isUse(missing.get(uses).getEvent()))
-		{
-			uses++;
-		}
-		return findNext(event, missing.subList(uses, missing.size()));
-	}
-
-	@Nullable
-	private static Step findNext(GameEvent event, List<Step> missing)
-	{
-		String key = event.getKey();
-		if (missing.isEmpty() || event.completes(missing.get(0).getEvent()))
-		{
-			return missing.isEmpty() ? null : missing.get(0);
-		}
-		Step second = missing.size() > 1 ? missing.get(1) : null;
-		return second != null && key.equals(second.getEvent()) && isEitherOrder(missing.get(0).getEvent(), key) ? second : null;
-	}
-
-	/**
-	 * Adds the uses that went unnoticed before this step.
-	 */
-	private void skipUses(Step next)
-	{
-		for (Step step : getMissing())
-		{
-			if (step.equals(next) || !isUse(step.getEvent()))
-			{
-				break;
-			}
-			splits.add(Split.missed(step.getId(), ticks));
-		}
+		return orders.stream()
+			.filter(each -> isUse(rooms.getKey(each.get(place))))
+			.map(each -> findOrder(event, each, place + 1))
+			.filter(Objects::nonNull)
+			.findFirst()
+			.orElse(null);
 	}
 
 	private static boolean isUse(String key)
@@ -256,6 +294,19 @@ class CustomRun extends Run
 	boolean isLap()
 	{
 		return lap;
+	}
+
+	/**
+	 * @return the keys of the records of all segments, in the order of this run
+	 */
+	List<String> getSegmentKeys()
+	{
+		List<String> keys = new ArrayList<>();
+		for (int place = 1; place < order.size(); place++)
+		{
+			keys.add(rooms.getSegmentKey(order, place));
+		}
+		return keys;
 	}
 
 	private void start()
