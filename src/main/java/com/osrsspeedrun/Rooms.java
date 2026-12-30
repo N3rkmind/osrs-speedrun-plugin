@@ -217,6 +217,19 @@ class Rooms
 	}
 
 	/**
+	 * Puts the paths, or the Moons of Peril, of a finished run in the order of another one.
+	 */
+	List<Split> arrangeLike(List<Split> run, List<Split> other)
+	{
+		if (!route.isCustom())
+		{
+			return MoonsRun.arrange(run, other.stream().map(Split::getStep).collect(Collectors.toList()));
+		}
+		List<Integer> order = isFlexible() ? getOrder(other) : null;
+		return order == null ? run : arrange(run, order);
+	}
+
+	/**
 	 * Puts the paths of a finished run in another order. Each part keeps its duration, so the total stays the same.
 	 */
 	List<Split> arrange(List<Split> run, List<Integer> order)

@@ -23,7 +23,7 @@ Click one of the small pictures at the top of the side panel's first page. The g
 ## Moons of Peril
 
 - **Start:** when you enter the first boss room (the room with the statue), with none of the three Moons defeated yet. Gathering supplies before that does not count.
-- **Splits:** one per Moon, in whatever order you defeat them, then the Lunar Chest.
+- **Splits:** one per Moon, in whatever order you defeat them, then the Lunar Chest. Each Moon is compared with the same Moon of your other runs. The first Moon of a run has no walk from another room in its time, so the gap is only exact once the Moons done so far are the same in both runs.
 - **End:** when you open the Lunar Chest.
 - **Next run:** enter a boss room again.
 - **Cancelled runs:** logging out, hopping worlds, losing the connection, or opening the chest before all three Moons are defeated. Dying does not stop the timer.

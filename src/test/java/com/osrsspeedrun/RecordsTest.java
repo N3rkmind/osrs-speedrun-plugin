@@ -202,6 +202,30 @@ public class RecordsTest
 	}
 
 	@Test
+	public void comparesEachMoonWithItself()
+	{
+		List<Split> best = splits(100, 250, 300);
+		List<Split> arranged = MoonsRun.arrange(best, List.of("ECLIPSE", "BLOOD", "BLUE", "CHEST"));
+		assertEquals(List.of(new Split("ECLIPSE", 50), new Split("BLOOD", 150), new Split("BLUE", 300), new Split("CHEST", 310)), arranged);
+		assertEquals(best, MoonsRun.arrange(arranged, List.of("BLOOD", "BLUE", "ECLIPSE", "CHEST")));
+
+		// A record without the chest stays usable.
+		assertEquals(arranged.subList(0, 3), MoonsRun.arrange(best.subList(0, 3), List.of("ECLIPSE", "BLOOD", "BLUE", "CHEST")));
+		assertTrue(MoonsRun.arrange(List.of(), List.of("ECLIPSE")).isEmpty());
+	}
+
+	@Test
+	public void averagesEachMoonWithItself()
+	{
+		Records records = new Records();
+		records.addRun(splits(100, 250, 300));
+		records.addRun(List.of(new Split("ECLIPSE", 70), new Split("BLOOD", 190), new Split("BLUE", 320), new Split("CHEST", 340)));
+		assertEquals(List.of(new Split("ECLIPSE", 60), new Split("BLOOD", 170), new Split("BLUE", 310), new Split("CHEST", 325)),
+			records.getComparison(ComparisonSource.AVERAGE, 5, ROOMS));
+		assertEquals(splits(100, 250, 300), records.getPersonalBest());
+	}
+
+	@Test
 	public void formatsTimes()
 	{
 		assertEquals("0:00.6", TimeFormat.TIME.ticks(1));
