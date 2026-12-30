@@ -26,6 +26,7 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.border.EmptyBorder;
 import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.util.ImageUtil;
@@ -37,8 +38,11 @@ import net.runelite.client.util.ImageUtil;
 class RecordingPanel extends JPanel
 {
 	private static final String PLAYING = "Do your run once, then stop the recording to choose its events. For a course, begin at its first obstacle and do one lap.";
-	private static final String CHOOSING = "Tick the events to keep. The first starts the timer, the flag marks the one that ends it.";
+	private static final String CHOOSING = "Tick the events to keep. The first starts the timer, the flag marks the one that ends it. "
+		+ "Each one after the first ends a split. Type in the box under it to name that split.";
 	private static final int ICON_SIZE = 18;
+	/** Puts the name of a split under that of its event. */
+	private static final int NAME_INDENT = 46;
 
 	private final PageHeader title;
 	private final JTextArea explanation = createText(PLAYING, Stone.DIMMED);
@@ -62,6 +66,8 @@ class RecordingPanel extends JPanel
 	private final BiConsumer<RecordedEvent, Consumer<BufferedImage>> icons;
 	private final List<Row> rows = new ArrayList<>();
 	private boolean paused;
+	/** The events the usual names of the splits were last made for. */
+	private List<GameEvent> named = List.of();
 	/** The events of the speedrun being edited, or null for a new one. */
 	@Nullable
 	private List<String> before;
@@ -74,6 +80,8 @@ class RecordingPanel extends JPanel
 		private final JCheckBox box = new JCheckBox();
 		private final JLabel label = new JLabel();
 		private final JLabel mark = new JLabel("", SwingConstants.RIGHT);
+		private final NameField splitName = new NameField();
+		private final JPanel splitNameRow = new JPanel(new BorderLayout());
 		private RecordedEvent line;
 
 		private Row(RecordedEvent line, boolean kept)
@@ -100,6 +108,13 @@ class RecordingPanel extends JPanel
 			add(box, BorderLayout.WEST);
 			add(label, BorderLayout.CENTER);
 			add(mark, BorderLayout.EAST);
+			splitName.setText(line.getSplitName() == null ? "" : line.getSplitName());
+			splitName.setToolTipText("What to call the split that ends here. Leave it empty for the usual name.");
+			splitNameRow.setOpaque(false);
+			splitNameRow.setBorder(new EmptyBorder(0, NAME_INDENT, 4, 0));
+			splitNameRow.setVisible(false);
+			splitNameRow.add(splitName, BorderLayout.CENTER);
+			add(splitNameRow, BorderLayout.SOUTH);
 			setLine(line);
 		}
 
@@ -111,6 +126,15 @@ class RecordingPanel extends JPanel
 			String text = event.getCategory() == GameEvent.Category.LAP ? "End of lap" : event.getShortName();
 			label.setText(line.getTimes() > 1 ? text + " x" + line.getTimes() : text);
 			label.setToolTipText(event.getLabel() + (line.getTimes() > 1 ? ", " + line.getTimes() + " times. The first one counts." : ""));
+		}
+
+		/**
+		 * @return the line with what the player chose
+		 */
+		private RecordedEvent getChosen()
+		{
+			String text = splitName.getText().trim();
+			return line.withKept(box.isSelected()).withSplitName(text.isEmpty() ? null : text);
 		}
 
 		private void setIcon(BufferedImage icon)
@@ -214,8 +238,15 @@ class RecordingPanel extends JPanel
 
 	private void save()
 	{
-		List<RecordedEvent> lines = rows.stream().map(row -> row.line.withKept(row.box.isSelected())).collect(Collectors.toList());
-		controller.save(name.getText().trim(), lines, options.getOptions());
+		controller.save(name.getText().trim(), getLines(), options.getOptions());
+	}
+
+	/**
+	 * @return all events with what the player chose for them
+	 */
+	List<RecordedEvent> getLines()
+	{
+		return rows.stream().map(Row::getChosen).collect(Collectors.toList());
 	}
 
 	private void togglePaused()
@@ -267,6 +298,7 @@ class RecordingPanel extends JPanel
 		options.show(RouteOptions.DEFAULT);
 		before = null;
 		rows.clear();
+		named = List.of();
 		list.removeAll();
 		pause.setVisible(true);
 		fixRow.setVisible(true);
@@ -329,6 +361,7 @@ class RecordingPanel extends JPanel
 		}
 		showPaused(recording);
 		markEvents();
+		nameSplits();
 
 		String text = describeMissing(getKept().size(), name.getText().trim());
 		save.setEnabled(text.isEmpty());
@@ -379,6 +412,34 @@ class RecordingPanel extends JPanel
 			row.setMark(kept == 0 || last ? "" : String.valueOf(kept), kept == 0 ? Icons.START : last ? Icons.FINISH : null);
 			kept++;
 		}
+	}
+
+	/**
+	 * Shows a field for the name of each split, once the player chooses the events. The first event ends none.
+	 */
+	private void nameSplits()
+	{
+		List<GameEvent> kept = paused ? getKept() : List.of();
+		if (kept.equals(named))
+		{
+			return;
+		}
+		named = kept;
+		Route route = kept.size() < 2 ? null : Route.custom("", "", kept);
+		List<String> usual = route == null ? List.of() : SplitNames.of(route.getStartEvent(), route.getSteps());
+		int split = -1;
+		for (Row row : rows)
+		{
+			boolean ends = paused && row.box.isSelected() && split >= 0 && split < usual.size();
+			row.splitNameRow.setVisible(ends);
+			if (ends)
+			{
+				row.splitName.setUsual(usual.get(split));
+			}
+			split += row.box.isSelected() ? 1 : 0;
+		}
+		revalidate();
+		repaint();
 	}
 
 	/**

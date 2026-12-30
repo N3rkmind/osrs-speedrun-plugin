@@ -1339,7 +1339,8 @@ public class SpeedrunPlugin extends Plugin
 		List<Split> comparison = arrange(this.comparison);
 		List<String> segments = getSegmentKeys();
 		DeltaGraph graph = DeltaGraph.build(run, comparison, goldSplits);
-		List<SplitRow> rows = SplitRows.build(run, route, comparison, goldSplits, options().getTimeFormat(config), options().getSplitTimes(config));
+		List<SplitRow> rows = SplitRows.build(run, route, comparison, goldSplits, options().getTimeFormat(config), options().getSplitTimes(config),
+			getDetails(route).getSplitNames(route));
 		List<Split> splits = run.getSplits();
 		int splitStart = splits.isEmpty() ? 0 : splits.get(splits.size() - 1).getTicks();
 		List<List<Split>> history = records.getHistory(config.historySize()).stream().map(this::arrange).collect(Collectors.toList());

@@ -97,7 +97,7 @@ class Recording
 		}
 		if (!isFull())
 		{
-			lines.add(new RecordedEvent(nextNumber++, event, tick, 1, skill, item, null));
+			lines.add(new RecordedEvent(nextNumber++, event, tick, 1, skill, item, null, null));
 		}
 	}
 
@@ -108,7 +108,7 @@ class Recording
 	{
 		if (!isFull())
 		{
-			lines.add(new RecordedEvent(nextNumber++, event, null, 1, null, null, true));
+			lines.add(new RecordedEvent(nextNumber++, event, null, 1, null, null, true, null));
 		}
 	}
 

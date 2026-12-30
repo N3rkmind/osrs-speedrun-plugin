@@ -204,6 +204,18 @@ class Rooms
 	}
 
 	/**
+	 * Tells which split of the usual order a segment is, where 0 is the first one. A part of a path stays the same one
+	 * whenever the path is done, although another event may end it.
+	 *
+	 * @param place the place in the order of the event that ends the segment
+	 */
+	int getSegment(List<Integer> order, int place)
+	{
+		int before = order.get(place - 1);
+		return isFlexible() && before < end ? before : place - 1;
+	}
+
+	/**
 	 * Tells which record a segment belongs to. Each part of a path has its own, whenever the path is done.
 	 *
 	 * @param place the place in the order of the event that ends the segment

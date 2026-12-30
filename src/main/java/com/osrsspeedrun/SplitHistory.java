@@ -6,7 +6,7 @@ import javax.annotation.Nullable;
 import lombok.Value;
 
 /**
- * How long one step took in each of the last runs, oldest first, and in the personal best. Times are in game ticks.
+ * How long one step, or the whole run, took in each of the last runs, oldest first, and in the personal best. Times are in game ticks.
  */
 @Value
 class SplitHistory
@@ -29,6 +29,21 @@ class SplitHistory
 			}
 		}
 		return new SplitHistory(List.copyOf(times), timeOf(step, personalBest));
+	}
+
+	/**
+	 * The times of the complete runs.
+	 */
+	static SplitHistory ofRuns(List<List<Split>> runs, List<Split> personalBest)
+	{
+		List<Integer> times = new ArrayList<>();
+		runs.forEach(run -> times.add(totalOf(run)));
+		return new SplitHistory(List.copyOf(times), personalBest.isEmpty() ? null : Integer.valueOf(totalOf(personalBest)));
+	}
+
+	private static int totalOf(List<Split> run)
+	{
+		return run.get(run.size() - 1).getTicks();
 	}
 
 	/**

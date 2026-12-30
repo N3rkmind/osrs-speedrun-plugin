@@ -10,6 +10,8 @@ import lombok.Value;
 class SplitRow
 {
 	Step step;
+	/** What to call it, see {@link SplitNames}. */
+	String name;
 	String delta;
 	Color deltaColor;
 	String time;

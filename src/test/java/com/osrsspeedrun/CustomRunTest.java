@@ -98,7 +98,7 @@ public class CustomRunTest
 			records.addRun(run.getSplits());
 			assertTrue(records.isValid(route));
 			assertTrue(records.hasPersonalBest(route));
-			assertEquals(3, SplitRows.build(run, route, records.getPersonalBest(), Set.of(), TimeFormat.TIME, SplitTimes.TOTAL).size());
+			assertEquals(3, SplitRows.build(run, route, records.getPersonalBest(), Set.of(), TimeFormat.TIME, SplitTimes.TOTAL, List.of()).size());
 		}
 	}
 
@@ -173,7 +173,7 @@ public class CustomRunTest
 		assertTrue(loaded.getComparison(ComparisonSource.AVERAGE, 5, run.getRooms()).get(1).isMissed());
 		for (SplitTimes times : SplitTimes.values())
 		{
-			List<SplitRow> rows = SplitRows.build(run, route, loaded.getPersonalBest(), Set.of(), TimeFormat.TICKS, times);
+			List<SplitRow> rows = SplitRows.build(run, route, loaded.getPersonalBest(), Set.of(), TimeFormat.TICKS, times, List.of());
 			assertEquals("-", rows.get(1).getTime());
 			assertEquals("", rows.get(1).getDelta());
 			assertEquals(times == SplitTimes.TOTAL ? "30" : "-", rows.get(2).getTime());

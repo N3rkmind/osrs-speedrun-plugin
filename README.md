@@ -41,9 +41,11 @@ There are two graphs, which can be shown together or one at a time, both drawn a
 
 The timer over the game can also show the time gained or lost in the previous segment, the best time still possible with your fastest segments, and the sum of best: the time of a run made only of your fastest segments. The side panel shows the last two.
 
-In the side panel, one split is shown in large: how long it has taken, what is left to match your personal best, and a bar with your personal best (gold) and average (blue). During a run it is the split you are on, which can be turned off in the settings. Click another split in the strip above to see that one.
+In the side panel, each split has its own line with how long it took on its own, and how far that is from the same split of your personal best. A split you have not reached shows the time to beat. In the Tombs of Amascut, splits are named after what you do during them, such as "Scabaras puzzle", "Kephri fight" or "Wardens phase 2". Point at one to see the event that ends it. Outside a run, a graph of the total times of your last runs comes first, and clicking a split opens it below the list.
 
-The graph below shows how long that split took in your last 5 finished runs. Higher is faster, and the dashed lines are your personal best (gold), which is always kept, and your average (blue). The number of runs can be changed in the settings, for this and for the average.
+During a run, one split is shown in large: how long it has taken, what is left to match your personal best, and a bar with your personal best (gold) and average (blue). It is the split you are on, which can be turned off in the settings. Click another split in the list to see that one.
+
+The graph below it shows how long that split took in your last 5 finished runs. Higher is faster, and the dashed lines are your personal best (gold), which is always kept, and your average (blue). The number of runs can be changed in the settings, for this and for the average.
 
 When a run ends, a short animation plays over the game, with gold and confetti for a personal best, and the timer stays for 20 seconds. The settings can turn the animation off or change how long the timer stays.
 
@@ -67,7 +69,9 @@ While making a new speedrun, **Undo last** takes the last event off the list, an
 
 Your speedrun then has its own tile, with the icon of its boss or skill when there is one. Other events during a run are ignored, and the same start again before the first split starts the timer over. The run used to make the list becomes your first time, unless you added an event by hand or logged out during it. Logging out or hopping worlds cancels a run, as in the Moons of Peril, but not the making of a new one.
 
-**Edit speedrun** opens its name, its settings and the whole list of events again, also the events you did not keep, so that a wrong choice does not mean doing the run again. A speedrun made before this was added only has the events it was saved with. Once a speedrun has times of its own, choosing other events makes a new version of it, such as "Raid v2", and the old one stays with its times. Changing only the name or the settings never does.
+**Edit speedrun** opens its name, its settings and the whole list of events again, also the events you did not keep, so that a wrong choice does not mean doing the run again. A speedrun made before this was added only has the events it was saved with. Once a speedrun has times of its own, choosing other events makes a new version of it, such as "Raid v2", and the old one stays with its times. Changing only names or settings never does.
+
+Each split has a box under the event that ends it, to give it a name of your own. Left empty, it keeps the usual name, which the box shows. A name stays with its split when the paths of the Tombs of Amascut are done in another order.
 
 If two speedruns have the same start, the timer shows the name of the one being timed. For the Tombs of Amascut, a speedrun that ends with the completion count belongs to the mode of that count. For any other, choose the **Raid mode** under **Speedrun settings**. If you enter a raid in another mode than the chosen speedrun is for, the run goes on in the speedrun with the same start for that mode. If there is none, or more than one, a warning appears under the timer. An entry mode raid at level 0 is not recognized.
 
