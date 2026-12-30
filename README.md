@@ -41,7 +41,7 @@ There are two graphs, which can be shown together or one at a time, both drawn a
 
 The timer over the game can also show the time gained or lost in the previous segment, the best time still possible with your fastest segments, and the sum of best: the time of a run made only of your fastest segments. The side panel shows the last two.
 
-In the side panel, each split has its own line with how long it took on its own, and how far that is from the same split of your personal best. A split you have not reached shows the time to beat. Outside a run, a graph of the total times of your last runs comes first, and clicking a split opens it below the list.
+In the side panel, each split has its own line with how long it took on its own, and how far that is from the same split of your personal best. A split you have not reached shows the time to beat. In the Tombs of Amascut, splits are named after what you do during them, such as "Scabaras puzzle", "Kephri fight" or "Wardens phase 2". Point at one to see the event that ends it. Outside a run, a graph of the total times of your last runs comes first, and clicking a split opens it below the list.
 
 During a run, one split is shown in large: how long it has taken, what is left to match your personal best, and a bar with your personal best (gold) and average (blue). It is the split you are on, which can be turned off in the settings. Click another split in the list to see that one.
 

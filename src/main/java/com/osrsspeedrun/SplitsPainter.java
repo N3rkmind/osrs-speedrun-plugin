@@ -168,7 +168,7 @@ class SplitsPainter
 		int targetWidth = graphics.getFontMetrics().stringWidth(target);
 		String time = view.getFormat().elapsedSplit(view);
 		int nameWidth = width - 3 * PADDING - targetWidth - graphics.getFontMetrics().stringWidth(time);
-		drawDetail(graphics, fit(graphics, current.getStep().getName(), nameWidth), target, DIMMED, width);
+		drawDetail(graphics, fit(graphics, current.getName(), nameWidth), target, DIMMED, width);
 		drawRight(graphics, time, width - PADDING - targetWidth, 16, late ? BEHIND : Color.WHITE);
 	}
 
@@ -198,7 +198,7 @@ class SplitsPainter
 
 		int baseline = y + 16;
 		int nameWidth = width - 3 * PADDING - TIME_WIDTH - graphics.getFontMetrics().stringWidth(row.getDelta());
-		drawLeft(graphics, fit(graphics, row.getStep().getName(), nameWidth), PADDING, baseline, Color.WHITE);
+		drawLeft(graphics, fit(graphics, row.getName(), nameWidth), PADDING, baseline, Color.WHITE);
 		drawRight(graphics, row.getDelta(), width - PADDING - TIME_WIDTH, baseline, row.getDeltaColor());
 		drawRight(graphics, row.getTime(), width - PADDING, baseline, row.isDone() ? Color.WHITE : DIMMED);
 	}

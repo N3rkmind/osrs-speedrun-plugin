@@ -45,7 +45,7 @@ class FocusView extends JComponent
 			public void mouseMoved(MouseEvent e)
 			{
 				SplitRow row = rowAt(e.getY());
-				setToolTipText(row == null ? null : row.getStep().getName());
+				setToolTipText(row == null ? null : row.getName() + ", until: " + row.getStep().getName());
 				setCursor(Cursor.getPredefinedCursor(row == null ? Cursor.DEFAULT_CURSOR : Cursor.HAND_CURSOR));
 			}
 		};

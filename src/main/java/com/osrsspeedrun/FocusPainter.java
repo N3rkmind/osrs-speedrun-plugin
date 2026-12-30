@@ -101,7 +101,13 @@ class FocusPainter
 			SplitsPainter.drawRight(graphics, delta, right, baseline, time <= best ? SplitsPainter.AHEAD : BEHIND);
 			right -= graphics.getFontMetrics().stringWidth(delta) + 8;
 		}
-		SplitsPainter.drawLeft(graphics, SplitsPainter.fit(graphics, row.getStep().getName(), right - PADDING), PADDING, baseline, Color.WHITE);
+		String name = row.getName();
+		if (graphics.getFontMetrics().stringWidth(name) > right - PADDING)
+		{
+			graphics.setFont(FontManager.getRunescapeSmallFont());
+		}
+		SplitsPainter.drawLeft(graphics, SplitsPainter.fit(graphics, name, right - PADDING), PADDING, baseline, Color.WHITE);
+		graphics.setFont(FontManager.getRunescapeFont());
 	}
 
 	/**
@@ -126,7 +132,7 @@ class FocusPainter
 		int positionWidth = graphics.getFontMetrics().stringWidth(position);
 		SplitsPainter.drawRight(graphics, position, width - PADDING, 21, Stone.DIMMED);
 		graphics.setFont(FontManager.getRunescapeBoldFont());
-		SplitsPainter.drawLeft(graphics, SplitsPainter.fit(graphics, row.getStep().getName(), width - 3 * PADDING - positionWidth), PADDING, 21, Color.WHITE);
+		SplitsPainter.drawLeft(graphics, SplitsPainter.fit(graphics, row.getName(), width - 3 * PADDING - positionWidth), PADDING, 21, Color.WHITE);
 
 		TimeFormat format = view.getFormat();
 		Integer best = history.getPersonalBest();

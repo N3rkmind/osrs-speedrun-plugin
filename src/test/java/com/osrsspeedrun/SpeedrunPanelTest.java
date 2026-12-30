@@ -1,6 +1,9 @@
 package com.osrsspeedrun;
 
-import java.lang.reflect.Proxy;
+import java.awt.image.BufferedImage;
+import java.util.List;
+import java.util.function.Consumer;
+import javax.annotation.Nullable;
 import javax.swing.SwingUtilities;
 import org.junit.Test;
 
@@ -9,16 +12,108 @@ public class SpeedrunPanelTest
 	@Test
 	public void opensBeforeAnyRouteIsLoaded() throws Exception
 	{
-		// Only the view is asked for something. The rest does nothing.
-		SpeedrunPanel.Controller controller = (SpeedrunPanel.Controller) Proxy.newProxyInstance(getClass().getClassLoader(),
-			new Class<?>[]{SpeedrunPanel.Controller.class}, (proxy, method, arguments) ->
-			{
-				if (method.getName().equals("getView"))
-				{
-					return SplitsView.EMPTY;
-				}
-				return method.getReturnType() == boolean.class ? false : null;
-			});
-		SwingUtilities.invokeAndWait(() -> new SpeedrunPanel(controller));
+		SwingUtilities.invokeAndWait(() -> new SpeedrunPanel(new IdleController()));
+	}
+
+	/** Shows what there is before the client is ready, and does nothing. */
+	private static class IdleController implements SpeedrunPanel.Controller
+	{
+		@Override
+		public SplitsView getView()
+		{
+			return SplitsView.EMPTY;
+		}
+
+		@Override
+		public boolean isResultOverGame()
+		{
+			return false;
+		}
+
+		@Override
+		public void reset()
+		{
+		}
+
+		@Override
+		public void openSettings()
+		{
+		}
+
+		@Override
+		public void choose(@Nullable Look.Preset preset)
+		{
+		}
+
+		@Override
+		public void select(Route route)
+		{
+		}
+
+		@Override
+		public void delete(Route route)
+		{
+		}
+
+		@Override
+		public void removeLastRun()
+		{
+		}
+
+		@Override
+		public void setRecording(boolean on)
+		{
+		}
+
+		@Override
+		public void edit()
+		{
+		}
+
+		@Override
+		public void setRecordingPaused(boolean paused)
+		{
+		}
+
+		@Override
+		public List<GameEvent> getSeenEvents()
+		{
+			return List.of();
+		}
+
+		@Override
+		public void addToRecording(GameEvent event)
+		{
+		}
+
+		@Override
+		public void undoRecording()
+		{
+		}
+
+		@Override
+		public void save(String name, List<RecordedEvent> lines, RouteOptions options)
+		{
+		}
+
+		@Override
+		public void setMode(@Nullable RaidMode mode)
+		{
+		}
+
+		@Override
+		public void loadIcon(RecordedEvent line, Consumer<BufferedImage> onLoaded)
+		{
+		}
+
+		@Override
+		public void setOptions(RouteOptions options)
+		{
+		}
+
+		@Override
+		public void loadPicture(Route route, Consumer<BufferedImage> onLoaded)
+		{
+		}
 	}
 }

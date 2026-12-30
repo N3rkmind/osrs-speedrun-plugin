@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 import lombok.experimental.UtilityClass;
 
@@ -19,6 +20,9 @@ class SplitRows
 	{
 		List<SplitRow> rows = new ArrayList<>();
 		List<Split> splits = run.getSplits();
+		List<Step> steps = splits.stream().map(route::getStep).collect(Collectors.toList());
+		steps.addAll(remaining(run, route, comparison));
+		List<String> names = SplitNames.of(run instanceof CustomRun ? ((CustomRun) run).getStartKey() : null, steps);
 		for (int i = 0; i < splits.size(); i++)
 		{
 			Split split = splits.get(i);
@@ -36,14 +40,14 @@ class SplitRows
 					color = SplitsPainter.GOLD;
 				}
 			}
-			rows.add(new SplitRow(route.getStep(split), delta, color, describe(time, format), true, false));
+			rows.add(new SplitRow(steps.get(i), names.get(i), delta, color, describe(time, format), true, false));
 		}
 
 		boolean current = run.getPhase() == Run.Phase.RUNNING;
-		for (Step step : remaining(run, route, comparison))
+		for (int i = splits.size(); i < steps.size(); i++)
 		{
 			String time = describe(rows.size() < comparison.size() ? times.of(comparison, rows.size()) : null, format);
-			rows.add(new SplitRow(step, "", Color.WHITE, time, false, current));
+			rows.add(new SplitRow(steps.get(i), names.get(i), "", Color.WHITE, time, false, current));
 			current = false;
 		}
 		return rows;
