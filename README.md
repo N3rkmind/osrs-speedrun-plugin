@@ -12,7 +12,7 @@ In RuneLite, open the configuration panel, click **Plugin Hub**, search for **Sp
 
 ## Looks
 
-Click the gear in the side panel, then one of the small pictures:
+Click one of the small pictures at the top of the side panel's first page. The gear leads to them too, with a preview of the timer:
 
 - **Simple:** the time, your personal best and the current split.
 - **Classic:** the splits, and a graph of how far ahead or behind you are. This is the look you start with.
