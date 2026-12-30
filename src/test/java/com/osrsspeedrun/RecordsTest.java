@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.google.gson.Gson;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,20 @@ import org.junit.Test;
 
 public class RecordsTest
 {
+	private static final Rooms ROOMS = new Rooms(Route.MOONS);
+
+	private static String key(List<Split> splits, int position)
+	{
+		return Records.segmentKey(position, splits.get(position).getStep());
+	}
+
+	private static List<String> keys(int first, List<Step> steps)
+	{
+		List<String> keys = new ArrayList<>();
+		steps.forEach(step -> keys.add(Records.segmentKey(first + keys.size(), step.getId())));
+		return keys;
+	}
+
 	private static List<Split> splits(int blood, int blue, int eclipse)
 	{
 		return List.of(new Split(Step.BLOOD.getId(), blood), new Split(Step.BLUE.getId(), blue), new Split(Step.ECLIPSE.getId(), eclipse),
@@ -34,9 +49,9 @@ public class RecordsTest
 	public void keepsTheFastestSegments()
 	{
 		Records records = new Records();
-		assertTrue(records.addSegment(splits(100, 200, 300), 1));
-		assertFalse(records.addSegment(splits(50, 150, 300), 1));
-		assertTrue(records.addSegment(splits(150, 249, 300), 1));
+		assertTrue(records.addSegment(splits(100, 200, 300), 1, key(splits(100, 200, 300), 1)));
+		assertFalse(records.addSegment(splits(50, 150, 300), 1, key(splits(50, 150, 300), 1)));
+		assertTrue(records.addSegment(splits(150, 249, 300), 1, key(splits(150, 249, 300), 1)));
 	}
 
 	@Test
@@ -45,12 +60,12 @@ public class RecordsTest
 		Gson gson = new Gson();
 		Records records = new Records();
 		records.addRun(splits(100, 200, 300));
-		records.addSegment(splits(100, 200, 300), 0);
+		records.addSegment(splits(100, 200, 300), 0, key(splits(100, 200, 300), 0));
 
 		Records loaded = gson.fromJson(gson.toJson(records), Records.class);
 		assertTrue(loaded.isValid(Route.MOONS));
 		assertEquals(records.getPersonalBest(), loaded.getPersonalBest());
-		assertFalse(loaded.addSegment(splits(100, 200, 300), 0));
+		assertFalse(loaded.addSegment(splits(100, 200, 300), 0, key(splits(100, 200, 300), 0)));
 	}
 
 	@Test
@@ -139,15 +154,15 @@ public class RecordsTest
 
 		Records records = new Records();
 		List<Step> remaining = List.of(Step.BLUE, Step.BLOOD);
-		assertNull(records.getBestPossibleTime(run.getSplits(), 150, remaining));
+		assertNull(records.getBestPossibleTime(run.getSplits(), 150, keys(run.getSplits().size(), remaining)));
 		List<Split> best = List.of(new Split(Step.ECLIPSE.getId(), 70), new Split(Step.BLUE.getId(), 170), new Split(Step.BLOOD.getId(), 250));
-		records.addSegment(best, 1);
-		records.addSegment(best, 2);
-		assertEquals(Integer.valueOf(260), records.getBestPossibleTime(run.getSplits(), 150, remaining));
-		assertNull(records.getSumOfBest(List.of(Step.ECLIPSE, Step.BLUE, Step.BLOOD)));
-		records.addSegment(best, 0);
-		assertEquals(Integer.valueOf(250), records.getSumOfBest(List.of(Step.ECLIPSE, Step.BLUE, Step.BLOOD)));
-		assertEquals(Integer.valueOf(280), records.getBestPossibleTime(run.getSplits(), 200, remaining));
+		records.addSegment(best, 1, key(best, 1));
+		records.addSegment(best, 2, key(best, 2));
+		assertEquals(Integer.valueOf(260), records.getBestPossibleTime(run.getSplits(), 150, keys(run.getSplits().size(), remaining)));
+		assertNull(records.getSumOfBest(keys(0, List.of(Step.ECLIPSE, Step.BLUE, Step.BLOOD))));
+		records.addSegment(best, 0, key(best, 0));
+		assertEquals(Integer.valueOf(250), records.getSumOfBest(keys(0, List.of(Step.ECLIPSE, Step.BLUE, Step.BLOOD))));
+		assertEquals(Integer.valueOf(280), records.getBestPossibleTime(run.getSplits(), 200, keys(run.getSplits().size(), remaining)));
 	}
 
 	@Test
@@ -179,11 +194,11 @@ public class RecordsTest
 		Records records = new Records();
 		records.addRun(splits(100, 200, 300));
 		records.addRun(splits(110, 210, 310));
-		assertEquals(splits(100, 200, 300), records.getComparison(ComparisonSource.PERSONAL_BEST, 5));
-		assertEquals(splits(110, 210, 310), records.getComparison(ComparisonSource.LAST_RUN, 5));
-		assertEquals(splits(105, 205, 305), records.getComparison(ComparisonSource.AVERAGE, 5));
-		assertEquals(splits(110, 210, 310), records.getComparison(ComparisonSource.AVERAGE, 1));
-		assertTrue(new Records().getComparison(ComparisonSource.AVERAGE, 5).isEmpty());
+		assertEquals(splits(100, 200, 300), records.getComparison(ComparisonSource.PERSONAL_BEST, 5, ROOMS));
+		assertEquals(splits(110, 210, 310), records.getComparison(ComparisonSource.LAST_RUN, 5, ROOMS));
+		assertEquals(splits(105, 205, 305), records.getComparison(ComparisonSource.AVERAGE, 5, ROOMS));
+		assertEquals(splits(110, 210, 310), records.getComparison(ComparisonSource.AVERAGE, 1, ROOMS));
+		assertTrue(new Records().getComparison(ComparisonSource.AVERAGE, 5, ROOMS).isEmpty());
 	}
 
 	@Test
@@ -208,19 +223,19 @@ public class RecordsTest
 		List<Split> wrong = List.of(new Split("ECLIPSE", 10), new Split("BLUE", 130));
 		for (List<Split> run : List.of(good, wrong))
 		{
-			records.addSegment(run, 0);
-			records.addSegment(run, 1);
+			records.addSegment(run, 0, key(run, 0));
+			records.addSegment(run, 1, key(run, 1));
 			records.addRun(run);
 		}
 		assertEquals(wrong, records.getPersonalBest());
 
-		records.removeLastRun();
+		records.removeLastRun(ROOMS);
 		assertEquals(good, records.getPersonalBest());
 		assertEquals(List.of(good), records.getHistory(5));
-		assertEquals(Integer.valueOf(210), records.getSumOfBest(List.of(Step.ECLIPSE, Step.BLUE)));
+		assertEquals(Integer.valueOf(210), records.getSumOfBest(keys(0, List.of(Step.ECLIPSE, Step.BLUE))));
 
-		records.removeLastRun();
+		records.removeLastRun(ROOMS);
 		assertTrue(records.getPersonalBest().isEmpty());
-		assertNull(records.getSumOfBest(List.of(Step.ECLIPSE)));
+		assertNull(records.getSumOfBest(keys(0, List.of(Step.ECLIPSE))));
 	}
 }

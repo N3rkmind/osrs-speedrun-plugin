@@ -36,7 +36,7 @@ class SplitRows
 					color = SplitsPainter.GOLD;
 				}
 			}
-			rows.add(new SplitRow(route.getStep(split.getStep()), delta, color, describe(time, format), true, false));
+			rows.add(new SplitRow(route.getStep(split), delta, color, describe(time, format), true, false));
 		}
 
 		boolean current = run.getPhase() == Run.Phase.RUNNING;
@@ -59,6 +59,10 @@ class SplitRows
 	 */
 	static List<Step> remaining(Run run, Route route, List<Split> comparison)
 	{
+		if (run instanceof CustomRun)
+		{
+			return ((CustomRun) run).getMissing();
+		}
 		Set<Step> remaining = new LinkedHashSet<>();
 		comparison.forEach(split -> remaining.add(route.getStep(split.getStep())));
 		remaining.addAll(route.getSteps());
