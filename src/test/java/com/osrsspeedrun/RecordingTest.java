@@ -213,4 +213,22 @@ public class RecordingTest
 		run.update(DOOR);
 		assertEquals(Run.Event.STARTED, run.update(MAGE));
 	}
+
+	@Test
+	public void endsABossFightOfTheRecordedRunWhenTheBossDied()
+	{
+		add(GameEvent.interaction("Quick-Enter", "Path of Het"), 5);
+		add(ChatEvents.parse("Challenge complete: Path of Het. Duration: 0:52. Total: 7:00"), 14);
+		add(new GameEvent(GameEvent.Category.START, "Akkha fight started"), 15);
+		add(ChatEvents.parse("Challenge complete: Akkha. Duration: 3:20. Total: 9:00"), 35);
+		add(GameEvent.interaction("Begin", "Osmumten"), 40);
+		add(COUNT, 60);
+		List<RecordedEvent> lines = recording.getView().getLines().stream()
+			.map(line -> line.withKept(!line.getEvent().getName().startsWith(ChatEvents.CHALLENGE_COMPLETE)))
+			.collect(Collectors.toList());
+		Route route = Route.custom("id", "Akkha", RouteDetails.getKept(lines));
+		List<Split> run = new RouteDetails(lines, null).getRecordedRun(route);
+		assertEquals(List.of(10, 30, 55), run.stream().map(Split::getTicks).collect(Collectors.toList()));
+		assertEquals(Integer.valueOf(35), run.get(1).getLeft());
+	}
 }

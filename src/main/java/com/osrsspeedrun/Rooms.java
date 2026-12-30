@@ -1,8 +1,12 @@
 package com.osrsspeedrun;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -219,13 +223,25 @@ class Rooms
 	 * Tells which record a segment belongs to. Each part of a path has its own, whenever the path is done.
 	 *
 	 * @param place the place in the order of the event that ends the segment
+	 * @param kill whether it ended with the death of a boss
+	 * @param afterKill whether the one before did, so that this one has the way from there in it
 	 */
-	String getSegmentKey(List<Integer> order, int place)
+	String getSegmentKey(List<Integer> order, int place, boolean kill, boolean afterKill)
 	{
 		int before = order.get(place - 1);
 		// A part of a path lasts until what usually follows it, even if another path follows this time.
-		return isFlexible() && before < end ? Records.segmentKey(before, route.getSteps().get(before).getId())
+		String key = isFlexible() && before < end ? Records.segmentKey(before, route.getSteps().get(before).getId())
 			: Records.segmentKey(place - 1, getStepId(order, place));
+		// Times with and without the way between two rooms cannot be compared.
+		return key + (kill ? ":kill" : "") + (afterKill ? ":way" : "");
+	}
+
+	/**
+	 * @return whether the segment that ends at this place is a boss fight, which is over when the boss dies
+	 */
+	boolean isBossFight(List<Integer> order, int place)
+	{
+		return place < order.size() && SplitNames.isBossFight(keys.get(order.get(place - 1)), keys.get(order.get(place)));
 	}
 
 	/**
@@ -243,6 +259,7 @@ class Rooms
 
 	/**
 	 * Puts the paths of a finished run in another order. Each part keeps its duration, so the total stays the same.
+	 * The ways between two rooms stay where they are, so the first path has none in either order.
 	 */
 	List<Split> arrange(List<Split> run, List<Integer> order)
 	{
@@ -255,11 +272,20 @@ class Rooms
 		int[] durations = new int[end];
 		// The parts whose durations are only known together, because the event between them was missed.
 		List<List<Integer>> joined = new ArrayList<>();
+		// The parts that ended with the death of a boss, and how long the ways after them were.
+		Set<Integer> kills = new HashSet<>();
+		Deque<Integer> ways = new ArrayDeque<>();
 		for (int place = 1; place <= end; place++)
 		{
 			int before = old.get(place - 1);
-			durations[before] = run.get(place - 1).getTicks() - (place == 1 ? 0 : run.get(place - 2).getTicks());
-			if (run.get(place - 1).isMissed())
+			Split split = run.get(place - 1);
+			durations[before] = split.getTicks() - (place == 1 ? 0 : run.get(place - 2).getNextStart());
+			if (split.isKill())
+			{
+				kills.add(before);
+				ways.add(split.getLeft() - split.getTicks());
+			}
+			if (split.isMissed())
 			{
 				boolean longer = place > 1 && run.get(place - 2).isMissed();
 				if (!longer)
@@ -274,17 +300,20 @@ class Rooms
 		int ticks = 0;
 		for (int place = 1; place <= end; place++)
 		{
-			ticks += durations[order.get(place - 1)];
-			if (place == end)
-			{
-				// What follows the paths is the same in both.
-				break;
-			}
+			int before = order.get(place - 1);
+			ticks += durations[before];
 			List<Integer> done = order.subList(0, place);
 			boolean known = joined.stream().allMatch(parts -> done.containsAll(parts) || Collections.disjoint(done, parts));
-			arranged.add(createSplit(order, place, ticks, !known));
+			Split split = createSplit(order, place, ticks, !known);
+			if (kills.contains(before))
+			{
+				ticks += ways.remove();
+				split = split.asKill(ticks);
+			}
+			arranged.add(split);
 		}
-		arranged.addAll(run.subList(end - 1, run.size()));
+		// What follows the paths is the same in both.
+		arranged.addAll(run.subList(end, run.size()));
 		return arranged;
 	}
 }

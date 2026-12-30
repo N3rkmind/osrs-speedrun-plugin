@@ -18,8 +18,12 @@ class ChatEvents
 
 	private static final Pattern CHALLENGE = Pattern.compile("^Challenge started: (?<room>.+?)\\.?$");
 
+	private static final Pattern CHALLENGE_OVER = Pattern.compile("^Challenge complete: (?<room>.+?)\\.(?: |$)");
+
 	/** How the name of an event starts when a room of a raid begins. */
 	static final String CHALLENGE_STARTED = "Challenge started: ";
+	/** And when one is over: its puzzle is solved, or its boss is dead. */
+	static final String CHALLENGE_COMPLETE = "Challenge complete: ";
 
 	/** The name of the event when the Lunar Chest is opened. */
 	static final String MOONS_KC = "Moons of Peril KC";
@@ -45,6 +49,12 @@ class ChatEvents
 		if (challenge.find())
 		{
 			return new GameEvent(GameEvent.Category.START, CHALLENGE_STARTED + challenge.group("room"));
+		}
+
+		Matcher over = CHALLENGE_OVER.matcher(text);
+		if (over.find())
+		{
+			return new GameEvent(GameEvent.Category.STEP, CHALLENGE_COMPLETE + over.group("room"));
 		}
 
 		for (Pattern pattern : new Pattern[]{COMPLETION_COUNT, COUNT})

@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import javax.annotation.Nullable;
 
 /**
@@ -50,7 +51,9 @@ class Records
 	{
 		List<Split> average = new ArrayList<>();
 		List<Split> lastRun = history.get(history.size() - 1);
-		List<List<Split>> runs = history.stream().map(run -> rooms.arrangeLike(run, lastRun)).collect(Collectors.toList());
+		List<List<Split>> runs = history.stream().map(run -> rooms.arrangeLike(run, lastRun))
+			.filter(run -> isTimedLike(run, lastRun))
+			.collect(Collectors.toList());
 		for (int i = 0; i < lastRun.size(); i++)
 		{
 			int position = i;
@@ -58,9 +61,22 @@ class Records
 			List<Split> used = known.isEmpty() ? List.of(lastRun.get(i)) : known;
 			int ticks = (int) Math.round(used.stream().mapToInt(Split::getTicks).average().orElse(0));
 			Split split = lastRun.get(i).withTicks(ticks);
+			if (lastRun.get(i).isKill())
+			{
+				split = split.asKill((int) Math.round(used.stream().mapToInt(Split::getNextStart).average().orElse(ticks)));
+			}
 			average.add(known.isEmpty() ? split.asMissed() : split);
 		}
 		return average;
+	}
+
+	/**
+	 * @return whether both runs have the ways between the rooms in the same splits
+	 */
+	private static boolean isTimedLike(List<Split> run, List<Split> other)
+	{
+		return run.size() == other.size() && IntStream.range(0, run.size())
+			.allMatch(i -> run.get(i).isKill() == other.get(i).isKill() || run.get(i).isMissed() || other.get(i).isMissed());
 	}
 
 	/**
@@ -197,10 +213,11 @@ class Records
 		}
 	}
 
-	private static String getSegmentKey(List<Split> run, int position, Rooms rooms)
+	static String getSegmentKey(List<Split> run, int position, Rooms rooms)
 	{
 		List<Integer> order = rooms.isFlexible() ? rooms.getOrder(run) : null;
-		return order == null ? segmentKey(position, run.get(position).getStep()) : rooms.getSegmentKey(order, position + 1);
+		return order == null ? segmentKey(position, run.get(position).getStep())
+			: rooms.getSegmentKey(order, position + 1, run.get(position).isKill(), position > 0 && run.get(position - 1).isKill());
 	}
 
 	/**

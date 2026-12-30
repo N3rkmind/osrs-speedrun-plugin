@@ -478,7 +478,7 @@ class RecordingPanel extends JPanel
 		// Most runs need one start only, nobody can plan on what drops, and most attacks are on the way to something else.
 		return kept.isEmpty()
 			|| !event.isAttack() && event.getCategory() != GameEvent.Category.START && event.getCategory() != GameEvent.Category.COLLECTION_LOG
-			&& !event.getName().startsWith("Take ");
+			&& !event.getName().startsWith("Take ") && !event.getName().startsWith(ChatEvents.CHALLENGE_COMPLETE);
 	}
 
 	List<GameEvent> getKept()
