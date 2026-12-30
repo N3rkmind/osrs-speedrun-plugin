@@ -1,9 +1,14 @@
 package com.osrsspeedrun;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
+import java.awt.Component;
+import java.awt.Container;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.JButton;
 import org.junit.Test;
 
 public class RecordingPanelTest
@@ -67,6 +72,33 @@ public class RecordingPanelTest
 		panel.edit(route, RouteOptions.DEFAULT);
 		panel.show(new Recording(route, saved, true).getView());
 		assertEquals(List.of(door, chest), panel.getKept());
+	}
+
+	@Test
+	public void takesEventsBackOnlyWhileMakingANewSpeedrun()
+	{
+		GameEvent door = GameEvent.interaction("Open", "Door");
+		GameEvent chest = GameEvent.interaction("Open", "Chest");
+		RecordingPanel panel = panel();
+		panel.clear();
+		assertTrue(isShown(panel, "Undo last"));
+		panel.edit(Route.custom("id", "Chest", List.of(door, chest)), RouteOptions.DEFAULT);
+		assertFalse(isShown(panel, "Undo last"));
+		panel.clear();
+		assertTrue(isShown(panel, "Undo last"));
+	}
+
+	private static boolean isShown(Container parent, String button)
+	{
+		for (Component child : parent.getComponents())
+		{
+			if (child.isVisible() && (child instanceof JButton && button.equals(((JButton) child).getText())
+				|| child instanceof Container && isShown((Container) child, button)))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static RecordingPanel panel()
