@@ -14,13 +14,16 @@ import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.ui.FontManager;
 
 /**
- * Chooses the options of one speedrun.
+ * Chooses the settings of one speedrun, which come before those of the plugin.
  */
 class OptionsPanel extends JPanel
 {
-	private final JComboBox<TimeFormat> timeFormat = createChoice(TimeFormat.values());
-	private final JComboBox<SplitTimes> splitTimes = createChoice(SplitTimes.values());
-	private final JComboBox<ComparisonSource> comparison = createChoice(ComparisonSource.values());
+	static final String TITLE = "Speedrun settings";
+	private static final String FOLLOWS_PLUGIN = "Plugin setting";
+
+	private final JComboBox<TimeFormat> timeFormat = createSetting(TimeFormat.values());
+	private final JComboBox<SplitTimes> splitTimes = createSetting(SplitTimes.values());
+	private final JComboBox<ComparisonSource> comparison = createSetting(ComparisonSource.values());
 	private boolean showing;
 
 	/**
@@ -35,10 +38,28 @@ class OptionsPanel extends JPanel
 		addRow("Compare with", comparison, onChange);
 	}
 
-	static <T> JComboBox<T> createChoice(T[] values)
+	static JLabel createHeading()
+	{
+		JLabel heading = new JLabel(TITLE);
+		heading.setFont(FontManager.getRunescapeBoldFont());
+		heading.setForeground(Stone.ORANGE);
+		heading.setToolTipText("What this speedrun is shown with, whatever the plugin settings say.");
+		return heading;
+	}
+
+	private static <T> JComboBox<T> createSetting(T[] values)
+	{
+		JComboBox<T> choice = createChoice(FOLLOWS_PLUGIN, values);
+		choice.setToolTipText("\"" + FOLLOWS_PLUGIN + "\" uses what is chosen in the settings of the plugin.");
+		return choice;
+	}
+
+	/**
+	 * @param none what to call it when nothing is chosen
+	 */
+	static <T> JComboBox<T> createChoice(String none, T[] values)
 	{
 		JComboBox<T> choice = new JComboBox<>();
-		// Nothing chosen, so the settings decide.
 		choice.addItem(null);
 		for (T value : values)
 		{
@@ -53,11 +74,10 @@ class OptionsPanel extends JPanel
 			@Override
 			public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected, boolean focused)
 			{
-				return super.getListCellRendererComponent(list, value == null ? "Default" : value, index, selected, focused);
+				return super.getListCellRendererComponent(list, value == null ? none : value, index, selected, focused);
 			}
 		});
 		choice.setPreferredSize(new Dimension(120, choice.getPreferredSize().height));
-		choice.setToolTipText("Default follows the plugin settings.");
 		return choice;
 	}
 

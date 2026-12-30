@@ -92,11 +92,11 @@ class SpeedrunPanel extends PluginPanel
 	private final JLabel status = new JLabel();
 	private final PageHeader timerHeader = new PageHeader("", this::openHome);
 	private final OptionsPanel options;
-	private final JComboBox<RaidMode> mode = OptionsPanel.createChoice(RaidMode.values());
+	private final JComboBox<RaidMode> mode = OptionsPanel.createChoice("Any mode", RaidMode.values());
 	private final JPanel modeRow = OptionsPanel.createRow("Raid mode", mode);
 	private boolean showingMode;
-	private final JButton edit = Stone.button("Edit events", this::edit);
-	private final JButton toggleOptions = Stone.button("Options", this::toggleOptions);
+	private final JButton edit = Stone.button("Edit speedrun", this::edit);
+	private final JButton toggleOptions = Stone.button(OptionsPanel.TITLE, this::toggleOptions);
 	private final JButton reset = Stone.redButton("Stop run", this::stopOrReset);
 	private final JButton delete = Stone.button("Delete this speedrun", this::confirmDelete);
 	private final JButton removeLast = Stone.button("Remove last time", this::confirmRemoveLast);
@@ -136,7 +136,7 @@ class SpeedrunPanel extends PluginPanel
 		removal.setOpaque(false);
 		options.setVisible(false);
 		modeRow.setVisible(false);
-		mode.setToolTipText("Speedruns with the same start are told apart by it. Default is any mode.");
+		mode.setToolTipText("Speedruns with the same start are told apart by it.");
 		mode.addActionListener(e ->
 		{
 			if (!showingMode)
@@ -212,7 +212,7 @@ class SpeedrunPanel extends PluginPanel
 	private void toggleOptions()
 	{
 		options.setVisible(!options.isVisible());
-		toggleOptions.setText(options.isVisible() ? "Hide options" : "Options");
+		toggleOptions.setText(options.isVisible() ? "Hide settings" : OptionsPanel.TITLE);
 		revalidate();
 	}
 
