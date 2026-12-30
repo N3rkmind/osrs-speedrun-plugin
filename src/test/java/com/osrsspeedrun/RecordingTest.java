@@ -179,7 +179,7 @@ public class RecordingTest
 
 	private static EventPicture picture(GameEvent event, Skill skill, Integer item)
 	{
-		return EventPicture.find(new RecordedEvent(0, event, null, 1, skill, item, null));
+		return EventPicture.find(new RecordedEvent(0, event, null, 1, skill, item, null, null));
 	}
 
 	@Test

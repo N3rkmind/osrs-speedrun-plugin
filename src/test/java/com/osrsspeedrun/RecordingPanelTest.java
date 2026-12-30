@@ -4,9 +4,11 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
+import com.google.gson.Gson;
 import java.awt.Component;
 import java.awt.Container;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import javax.swing.JButton;
 import org.junit.Test;
@@ -64,14 +66,52 @@ public class RecordingPanelTest
 	{
 		GameEvent door = GameEvent.interaction("Open", "Door");
 		GameEvent chest = GameEvent.interaction("Open", "Chest");
-		List<RecordedEvent> saved = List.of(new RecordedEvent(0, door, 5, 1, null, null, true),
-			new RecordedEvent(1, door, 7, 1, null, null, false), new RecordedEvent(2, chest, 9, 1, null, null, true));
+		List<RecordedEvent> saved = List.of(new RecordedEvent(0, door, 5, 1, null, null, true, null),
+			new RecordedEvent(1, door, 7, 1, null, null, false, null), new RecordedEvent(2, chest, 9, 1, null, null, true, null));
 		RecordingPanel panel = panel();
 		Route route = Route.custom("id", "Chest", List.of(door, chest));
 		panel.clear();
 		panel.edit(route, RouteOptions.DEFAULT);
 		panel.show(new Recording(route, saved, true).getView());
 		assertEquals(List.of(door, chest), panel.getKept());
+	}
+
+	@Test
+	public void namesTheSplitThatAnEventEnds()
+	{
+		GameEvent door = GameEvent.interaction("Open", "Door");
+		GameEvent chest = GameEvent.interaction("Open", "Chest");
+		Route route = Route.custom("id", "Chest", List.of(door, chest, door));
+		RecordingPanel panel = panel();
+		panel.clear();
+		panel.edit(route, RouteOptions.DEFAULT);
+		panel.show(new Recording(route, RouteDetails.EMPTY.getLines(route), true).getView());
+
+		List<NameField> fields = new ArrayList<>();
+		findFields(panel, fields);
+		assertEquals(2, fields.size());
+		fields.get(0).setText(" Loot ");
+		RouteDetails details = new RouteDetails(panel.getLines(), null);
+		// The events stay, and so do the times.
+		assertEquals(route, Route.custom("id", "Chest", RouteDetails.getKept(details.getEvents())));
+		assertEquals(Arrays.asList("Loot", null), details.getSplitNames(route));
+		Gson gson = new Gson();
+		assertEquals(details, gson.fromJson(gson.toJson(details), RouteDetails.class));
+	}
+
+	private static void findFields(Container parent, List<NameField> found)
+	{
+		for (Component child : parent.getComponents())
+		{
+			if (child.isVisible() && child instanceof NameField)
+			{
+				found.add((NameField) child);
+			}
+			else if (child.isVisible() && child instanceof Container)
+			{
+				findFields((Container) child, found);
+			}
+		}
 	}
 
 	@Test

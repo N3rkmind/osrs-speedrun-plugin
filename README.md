@@ -69,7 +69,9 @@ While making a new speedrun, **Undo last** takes the last event off the list, an
 
 Your speedrun then has its own tile, with the icon of its boss or skill when there is one. Other events during a run are ignored, and the same start again before the first split starts the timer over. The run used to make the list becomes your first time, unless you added an event by hand or logged out during it. Logging out or hopping worlds cancels a run, as in the Moons of Peril, but not the making of a new one.
 
-**Edit speedrun** opens its name, its settings and the whole list of events again, also the events you did not keep, so that a wrong choice does not mean doing the run again. A speedrun made before this was added only has the events it was saved with. Once a speedrun has times of its own, choosing other events makes a new version of it, such as "Raid v2", and the old one stays with its times. Changing only the name or the settings never does.
+**Edit speedrun** opens its name, its settings and the whole list of events again, also the events you did not keep, so that a wrong choice does not mean doing the run again. A speedrun made before this was added only has the events it was saved with. Once a speedrun has times of its own, choosing other events makes a new version of it, such as "Raid v2", and the old one stays with its times. Changing only names or settings never does.
+
+Each split has a box under the event that ends it, to give it a name of your own. Left empty, it keeps the usual name, which the box shows. A name stays with its split when the paths of the Tombs of Amascut are done in another order.
 
 If two speedruns have the same start, the timer shows the name of the one being timed. For the Tombs of Amascut, a speedrun that ends with the completion count belongs to the mode of that count. For any other, choose the **Raid mode** under **Speedrun settings**. If you enter a raid in another mode than the chosen speedrun is for, the run goes on in the speedrun with the same start for that mode. If there is none, or more than one, a warning appears under the timer. An entry mode raid at level 0 is not recognized.
 
