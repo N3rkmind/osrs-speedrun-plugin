@@ -35,19 +35,4 @@ public class FocusPainterTest
 		assertEquals(new SplitHistory(List.of(250, 200), 200), SplitHistory.ofRuns(List.of(slow, fast), fast));
 		assertEquals(new SplitHistory(List.of(), null), SplitHistory.ofRuns(List.of(), List.of()));
 	}
-
-	@Test
-	public void shortensTheNamesOfTheGame()
-	{
-		assertEquals("Path of Scabaras", shorten("Quick-Enter Path of Scabaras"));
-		assertEquals("2. Path of Het", shorten("2. Quick-Enter Path of Het"));
-		assertEquals("Tumeken start", shorten("Tumeken's Warden fight started"));
-		assertEquals("Elidinis start", shorten("Elidinis' Warden fight started"));
-		assertEquals("Begin Osmumten", shorten("Begin Osmumten"));
-	}
-
-	private static String shorten(String name)
-	{
-		return FocusPainter.getShortName(new Step("0", name, null));
-	}
 }

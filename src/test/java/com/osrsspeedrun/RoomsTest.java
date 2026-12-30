@@ -95,6 +95,8 @@ public class RoomsTest
 		assertEquals(List.of("Kephri fight started", "Quick-Enter Path of Apmeken", "Ba-Ba fight started", "Quick-Enter Path of Crondis",
 			"Zebak fight started", "Quick-Enter Path of Het", "Akkha fight started", "Begin Osmumten", "Tumeken's Warden fight started",
 			"Elidinis' Warden fight started", "Tombs of Amascut KC"), rows.stream().map(row -> row.getStep().getName()).collect(Collectors.toList()));
+		assertEquals(List.of("Scabaras puzzle", "Kephri fight", "Apmeken puzzle", "Ba-Ba fight", "Crondis puzzle", "Zebak fight", "Het puzzle",
+			"Akkha fight", "Wardens phase 1", "Wardens phase 2", "Wardens phase 3"), rows.stream().map(SplitRow::getName).collect(Collectors.toList()));
 
 		// The published version of the plugin only knows the steps of the route.
 		assertEquals(RAID.getSteps().size(), run.getSplits().stream().map(Split::getStep).distinct().count());

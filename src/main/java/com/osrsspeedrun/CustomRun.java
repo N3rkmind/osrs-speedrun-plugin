@@ -182,6 +182,14 @@ class CustomRun extends Run
 	}
 
 	/**
+	 * @return the key of the event that started this run, or is expected to
+	 */
+	String getStartKey()
+	{
+		return rooms.getKey(order.get(0));
+	}
+
+	/**
 	 * @return the steps that did not happen yet, in the order they are expected
 	 */
 	List<Step> getMissing()
