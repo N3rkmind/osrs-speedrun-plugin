@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import javax.annotation.Nullable;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
@@ -181,7 +182,8 @@ public class SpeedrunPlugin extends Plugin
 
 	// The player's own look, kept while a preset is used, or null.
 	private Look customLook;
-	private final Set<String> goldSplits = new HashSet<>();
+	/** The keys of the segments of this run that are the fastest so far. */
+	private final Set<String> goldSegments = new HashSet<>();
 	private Records records = new Records();
 
 	// The splits to compare with, chosen when the run starts, so a new record is still compared with the old one.
@@ -347,7 +349,7 @@ public class SpeedrunPlugin extends Plugin
 			if (result == Run.Event.FINISHED && customRun.startNextLap())
 			{
 				// The result stays under the timer of the next lap.
-				goldSplits.clear();
+				goldSegments.clear();
 				chooseComparison();
 			}
 		}
@@ -430,7 +432,7 @@ public class SpeedrunPlugin extends Plugin
 			case STARTED:
 				finish = null;
 				recordsBefore = gson.toJson(records);
-				goldSplits.clear();
+				goldSegments.clear();
 				chooseComparison();
 				break;
 			case SPLIT:
@@ -450,7 +452,7 @@ public class SpeedrunPlugin extends Plugin
 				}
 				break;
 			case CANCELLED:
-				goldSplits.clear();
+				goldSegments.clear();
 				break;
 		}
 
@@ -822,7 +824,7 @@ public class SpeedrunPlugin extends Plugin
 		{
 			if (records.addSegment(splits, i, keys.get(i)))
 			{
-				goldSplits.add(splits.get(i).getStep());
+				goldSegments.add(keys.get(i));
 			}
 		}
 		saveRecords();
@@ -871,7 +873,7 @@ public class SpeedrunPlugin extends Plugin
 		finish = null;
 		warning = null;
 		run.reset();
-		goldSplits.clear();
+		goldSegments.clear();
 		chooseComparison();
 		updateView();
 	}
@@ -1023,7 +1025,7 @@ public class SpeedrunPlugin extends Plugin
 		for (int i = 0; i < splits.size(); i++)
 		{
 			// It was done in the order of the route.
-			records.addSegment(splits, i, Records.segmentKey(i, splits.get(i).getStep()));
+			records.addSegment(splits, i, Records.getSegmentKey(splits, i, new Rooms(route)));
 		}
 		records.addRun(splits);
 		saveRecords();
@@ -1338,6 +1340,11 @@ public class SpeedrunPlugin extends Plugin
 	{
 		List<Split> comparison = arrange(this.comparison);
 		List<String> segments = getSegmentKeys();
+		// The step of a split can still change after the death of a boss, when the player enters another path than expected.
+		Set<String> goldSplits = IntStream.range(0, run.getSplits().size())
+			.filter(i -> goldSegments.contains(segments.get(i)))
+			.mapToObj(i -> run.getSplits().get(i).getStep())
+			.collect(Collectors.toSet());
 		DeltaGraph graph = DeltaGraph.build(run, comparison, goldSplits);
 		List<SplitRow> rows = SplitRows.build(run, route, comparison, goldSplits, options().getTimeFormat(config), options().getSplitTimes(config),
 			getDetails(route).getSplitNames(route));

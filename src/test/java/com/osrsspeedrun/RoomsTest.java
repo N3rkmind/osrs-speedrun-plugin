@@ -143,6 +143,128 @@ public class RoomsTest
 		assertEquals(Integer.valueOf(1115), records.getSumOfBest(usual.getSegmentKeys()));
 	}
 
+	private static GameEvent death(String boss)
+	{
+		return ChatEvents.parse("Challenge complete: <col=ef1020>" + boss + "</col>. Duration: <col=ef1020>4:05</col>. Total: 5:10");
+	}
+
+	/** Plays with a way of these many ticks after each boss, which is dead before it. */
+	private static CustomRun playWithWays(List<String> order, int... ways)
+	{
+		CustomRun run = new CustomRun(RAID);
+		run.update(path(order.get(0)));
+		for (int i = 0; i < 4; i++)
+		{
+			String name = order.get(i);
+			ticks(run, TIMES.get(name).get(0));
+			assertEquals(Run.Event.NONE, run.update(death("Path of " + name)));
+			assertEquals(Run.Event.SPLIT, run.update(fight(BOSSES.get(name))));
+			ticks(run, TIMES.get(name).get(1));
+			assertEquals(Run.Event.SPLIT, run.update(death(BOSSES.get(name))));
+			assertEquals(Run.Event.NONE, run.update(death(BOSSES.get(name))));
+			ticks(run, ways[i]);
+			assertEquals(Run.Event.NONE, run.update(i == 3 ? BEGIN : path(order.get(i + 1))));
+		}
+		ticks(run, 5);
+		assertEquals(Run.Event.SPLIT, run.update(fight("Elidinis' Warden")));
+		ticks(run, 5);
+		assertEquals(Run.Event.SPLIT, run.update(fight("Tumeken's Warden")));
+		ticks(run, 5);
+		assertEquals(Run.Event.NONE, run.update(death("The Wardens")));
+		assertEquals(Run.Event.FINISHED, run.update(COUNT));
+		return run;
+	}
+
+	private static List<Integer> segments(List<Split> run)
+	{
+		List<Integer> segments = new ArrayList<>();
+		for (int i = 0; i < run.size(); i++)
+		{
+			segments.add(SplitRows.segment(run, i));
+		}
+		return segments;
+	}
+
+	@Test
+	public void endsABossFightWhenTheBossDies()
+	{
+		CustomRun other = playWithWays(OTHER, 7, 8, 9, 11);
+		assertEquals(List.of(20, 200, 47, 400, 18, 100, 39, 300, 16, 5, 5), segments(other.getSplits()));
+		assertEquals(1150, other.getTicks());
+		Rooms rooms = new Rooms(RAID);
+		assertEquals(other.getOrder(), rooms.getOrder(other.getSplits()));
+		Gson gson = new Gson();
+		other.getSplits().forEach(split -> assertEquals(split, gson.fromJson(gson.toJson(split), Split.class)));
+
+		// The ways belong to the places in the run, not to the rooms.
+		CustomRun usual = playWithWays(USUAL, 7, 8, 9, 11);
+		assertEquals(usual.getSplits(), rooms.arrange(other.getSplits(), usual.getOrder()));
+		assertEquals(other.getSplits(), rooms.arrange(usual.getSplits(), other.getOrder()));
+	}
+
+	@Test
+	public void keepsTheBestOfFightsWithAndWithoutTheWayApart()
+	{
+		Records records = new Records();
+		save(records, play(USUAL));
+		assertNull(records.getSumOfBest(new CustomRun(RAID).getSegmentKeys()));
+		CustomRun run = playWithWays(USUAL, 7, 8, 9, 11);
+		save(records, run);
+		assertTrue(records.isValid(RAID));
+		assertEquals(Integer.valueOf(1150), records.getSumOfBest(run.getSegmentKeys()));
+		assertEquals(run.getSegmentKeys(), new CustomRun(RAID).getSegmentKeys());
+		// An average of both ways of timing would fit neither.
+		assertEquals(run.getSplits(), records.getComparison(ComparisonSource.AVERAGE, 5, new Rooms(RAID)));
+		records.removeLastRun(new Rooms(RAID));
+		assertNull(records.getSumOfBest(run.getSegmentKeys()));
+		assertEquals(Integer.valueOf(1115), records.getSumOfBest(play(USUAL).getSegmentKeys()));
+	}
+
+	@Test
+	public void findsTheRoomAfterADeathWhenTheEntranceWentUnnoticed()
+	{
+		CustomRun run = new CustomRun(RAID);
+		run.update(path("Het"));
+		ticks(run, 10);
+		run.update(fight("Akkha"));
+		ticks(run, 10);
+		run.update(death("Akkha"));
+		assertEquals("Zebak fight started", run.getMissing().get(0).getName());
+		ticks(run, 10);
+		assertEquals(Run.Event.SPLIT, run.update(fight("Ba-Ba")));
+		assertEquals(List.of(10, 10, 10), segments(run.getSplits()));
+		assertEquals("Quick-Enter Path of Apmeken", RAID.getStep(run.getSplits().get(1)).getName());
+		assertEquals(Integer.valueOf(20), run.getSplits().get(1).getLeft());
+	}
+
+	@Test
+	public void timesTheRaidOfKillCount26()
+	{
+		// The ticks of the log. The deaths are known to the second.
+		CustomRun run = new CustomRun(RAID);
+		List<String> order = List.of("Scabaras", "Crondis", "Het", "Apmeken");
+		int[][] times = {{0, 135, 537}, {557, 665, 922}, {952, 1076, 1402}, {1425, 1697, 1917}};
+		for (int i = 0; i < 4; i++)
+		{
+			ticks(run, times[i][0] - run.getTicks());
+			run.update(path(order.get(i)));
+			ticks(run, times[i][1] - run.getTicks());
+			run.update(fight(BOSSES.get(order.get(i))));
+			ticks(run, times[i][2] - run.getTicks());
+			run.update(death(BOSSES.get(order.get(i))));
+		}
+		ticks(run, 1957 - run.getTicks());
+		run.update(ChatEvents.parse("Challenge started: The Wardens."));
+		ticks(run, 2080 - run.getTicks());
+		run.update(fight("Elidinis' Warden"));
+		ticks(run, 2407 - run.getTicks());
+		run.update(fight("Tumeken's Warden"));
+		ticks(run, 2848 - run.getTicks());
+		assertEquals(Run.Event.FINISHED, run.update(COUNT));
+		assertEquals(List.of(135, 402, 128, 257, 154, 326, 295, 220, 163, 327, 441), segments(run.getSplits()));
+		assertEquals(Integer.valueOf(1957), run.getSplits().get(7).getLeft());
+	}
+
 	@Test
 	public void keepsTheRecordsOfTheUsualOrder()
 	{
