@@ -24,8 +24,10 @@ class CustomRun extends Run
 	private final List<Past> past = new ArrayList<>();
 	/** Whether the player only attacked since the start. */
 	private boolean onlyAttacks;
-	/** Whether the game announced the start, which is steadier than the use that led to it. */
+	/** Whether the game announced the room this run started in. */
 	private boolean announced;
+	/** Whether that announcement started the run, because the use that led to the room went unnoticed. */
+	private boolean useMissed;
 
 	/** Something that happened this many ticks after the start. */
 	@Value
@@ -132,14 +134,21 @@ class CustomRun extends Run
 		{
 			return Event.NONE;
 		}
-		boolean use = key.equals(route.getStartEvent());
-		if (phase == Phase.RUNNING && announced && use)
+		boolean announcement = !key.equals(route.getStartEvent());
+		if (phase == Phase.RUNNING && announcement && !announced)
 		{
-			// The game already said when this use began to count.
+			// The use that led here already started the run, as the player entered.
+			announced = true;
+			return Event.NONE;
+		}
+		if (phase == Phase.RUNNING && !announcement && useMissed)
+		{
+			// Only noticed after the announcement it led to.
 			return Event.NONE;
 		}
 		start();
-		announced = !use;
+		announced = announcement;
+		useMissed = announcement;
 		return Event.STARTED;
 	}
 
