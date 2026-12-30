@@ -44,7 +44,19 @@ class RouteDetails
 			return events;
 		}
 		return route.getEvents().stream()
-			.map(event -> new RecordedEvent(0, event, null, 1, null, null, true))
+			.map(event -> new RecordedEvent(0, event, null, 1, null, null, true, null))
+			.collect(Collectors.toList());
+	}
+
+	/**
+	 * @return what the player calls each split of the route in its usual order, null for those they did not name
+	 */
+	List<String> getSplitNames(Route route)
+	{
+		return getLines(route).stream()
+			.filter(RecordedEvent::isKept)
+			.skip(1)
+			.map(RecordedEvent::getSplitName)
 			.collect(Collectors.toList());
 	}
 

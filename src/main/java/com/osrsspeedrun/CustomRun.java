@@ -317,6 +317,20 @@ class CustomRun extends Run
 		return keys;
 	}
 
+	/**
+	 * @param usual something about each split, in the usual order of the route
+	 * @return the same in the order of this run
+	 */
+	<T> List<T> arrangeSegments(List<T> usual)
+	{
+		List<T> arranged = new ArrayList<>();
+		for (int place = 1; place < order.size(); place++)
+		{
+			arranged.add(usual.get(rooms.getSegment(order, place)));
+		}
+		return arranged;
+	}
+
 	private void start()
 	{
 		reset();

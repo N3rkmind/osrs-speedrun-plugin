@@ -15,14 +15,27 @@ class SplitRows
 	/**
 	 * Lists the finished steps in the order of this run, then the others in the order of the comparison.
 	 * The Moons can be fought in any order, so times are compared by position: first Moon with first Moon, and so on.
+	 *
+	 * @param chosenNames what the player calls each split of a custom route in its usual order, see {@link RouteDetails#getSplitNames}
 	 */
-	static List<SplitRow> build(Run run, Route route, List<Split> comparison, Set<String> goldSplits, TimeFormat format, SplitTimes times)
+	static List<SplitRow> build(Run run, Route route, List<Split> comparison, Set<String> goldSplits, TimeFormat format, SplitTimes times, List<String> chosenNames)
 	{
 		List<SplitRow> rows = new ArrayList<>();
 		List<Split> splits = run.getSplits();
 		List<Step> steps = splits.stream().map(route::getStep).collect(Collectors.toList());
 		steps.addAll(remaining(run, route, comparison));
 		List<String> names = SplitNames.of(run instanceof CustomRun ? ((CustomRun) run).getStartKey() : null, steps);
+		if (run instanceof CustomRun && chosenNames.size() == names.size())
+		{
+			List<String> chosen = ((CustomRun) run).arrangeSegments(chosenNames);
+			for (int i = 0; i < names.size(); i++)
+			{
+				if (chosen.get(i) != null)
+				{
+					names.set(i, chosen.get(i));
+				}
+			}
+		}
 		for (int i = 0; i < splits.size(); i++)
 		{
 			Split split = splits.get(i);

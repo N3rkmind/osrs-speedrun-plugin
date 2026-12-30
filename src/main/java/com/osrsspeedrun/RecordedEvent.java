@@ -29,6 +29,9 @@ class RecordedEvent
 	/** Whether it is part of the speedrun, or null if the player did not choose yet. */
 	@Nullable
 	Boolean kept;
+	/** What the player calls the split that this event ends, or null if they did not name it. */
+	@Nullable
+	String splitName;
 
 	boolean isKept()
 	{
