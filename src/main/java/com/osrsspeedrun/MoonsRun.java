@@ -1,6 +1,8 @@
 package com.osrsspeedrun;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -87,5 +89,29 @@ class MoonsRun extends Run
 		}
 
 		return split ? Event.SPLIT : Event.NONE;
+	}
+
+	/**
+	 * Puts the Moons of a finished run in another order, to compare each with itself. Each keeps its duration, so the total
+	 * stays the same. The first Moon of a run has no way from another room in its duration.
+	 *
+	 * @param order the ids of the steps, which can have more than the run
+	 */
+	static List<Split> arrange(List<Split> run, List<String> order)
+	{
+		List<Split> arranged = new ArrayList<>();
+		int ticks = 0;
+		for (String step : order)
+		{
+			for (int i = 0; i < run.size(); i++)
+			{
+				if (run.get(i).getStep().equals(step))
+				{
+					ticks += run.get(i).getTicks() - (i == 0 ? 0 : run.get(i - 1).getTicks());
+					arranged.add(new Split(step, ticks));
+				}
+			}
+		}
+		return arranged.size() == run.size() ? arranged : run;
 	}
 }

@@ -44,15 +44,13 @@ class Records
 	}
 
 	/**
-	 * Averages the time at each position, since the Moons can be fought in any order. The names are those of the last run.
+	 * Averages the time at each position, with the rooms of every run in the order of the last one.
 	 */
 	private static List<Split> average(List<List<Split>> history, Rooms rooms)
 	{
 		List<Split> average = new ArrayList<>();
 		List<Split> lastRun = history.get(history.size() - 1);
-		List<Integer> order = rooms.isFlexible() ? rooms.getOrder(lastRun) : null;
-		List<List<Split>> runs = order == null ? history
-			: history.stream().map(run -> rooms.arrange(run, order)).collect(Collectors.toList());
+		List<List<Split>> runs = history.stream().map(run -> rooms.arrangeLike(run, lastRun)).collect(Collectors.toList());
 		for (int i = 0; i < lastRun.size(); i++)
 		{
 			int position = i;

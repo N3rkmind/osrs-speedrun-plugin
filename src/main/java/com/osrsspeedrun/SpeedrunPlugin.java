@@ -805,7 +805,13 @@ public class SpeedrunPlugin extends Plugin
 	 */
 	private List<Split> arrange(List<Split> finished)
 	{
-		return run instanceof CustomRun ? ((CustomRun) run).getRooms().arrange(finished, ((CustomRun) run).getOrder()) : finished;
+		if (run instanceof CustomRun)
+		{
+			return ((CustomRun) run).getRooms().arrange(finished, ((CustomRun) run).getOrder());
+		}
+		List<String> order = run.getSplits().stream().map(Split::getStep).collect(Collectors.toList());
+		SplitRows.remaining(run, route, comparison).forEach(step -> order.add(step.getId()));
+		return MoonsRun.arrange(finished, order);
 	}
 
 	private void saveNewSegments()
