@@ -24,6 +24,33 @@ public class RecordingTest
 
 	private final Recording recording = new Recording();
 
+	@Test
+	public void showsWhatThePlayerBeganRightAway()
+	{
+		GameEvent driftwood = GameEvent.interaction("Inspect", "Driftwood");
+		recording.begin(driftwood, null);
+		RecordedEvent shown = recording.getView().getLines().get(0);
+		assertEquals(driftwood, shown.getEvent());
+
+		recording.add(driftwood, 10, null, null, null);
+		assertEquals(1, recording.getView().getLines().size());
+		// Still the same line.
+		assertEquals(shown.getNumber(), recording.getView().getLines().get(0).getNumber());
+
+		// It never counted, as when an obstacle fails.
+		recording.begin(driftwood, null);
+		recording.begin(GameEvent.interaction("Inspect", "Rock"), null);
+		assertEquals(2, recording.getView().getLines().size());
+
+		recording.undo();
+		recording.add(GameEvent.interaction("Inspect", "Rock"), 20, null, null, null);
+		assertEquals(1, recording.getView().getLines().size());
+
+		recording.begin(driftwood, null);
+		recording.setPaused(true);
+		assertEquals(2, recording.getView().getLines().size());
+	}
+
 	private void add(GameEvent event, int tick)
 	{
 		recording.add(event, tick, null, null, "account");
@@ -90,7 +117,7 @@ public class RecordingTest
 		assertEquals(List.of(30, 90), splits.stream().map(Split::getTicks).collect(Collectors.toList()));
 
 		Records records = new Records();
-		records.addRun(splits);
+		records.addRun(splits, Records.MAX_HISTORY);
 		assertTrue(records.isValid(route));
 		assertTrue(records.hasPersonalBest(route));
 	}
@@ -212,5 +239,23 @@ public class RecordingTest
 		assertEquals(1, run.getTicks());
 		run.update(DOOR);
 		assertEquals(Run.Event.STARTED, run.update(MAGE));
+	}
+
+	@Test
+	public void endsABossFightOfTheRecordedRunWhenTheBossDied()
+	{
+		add(GameEvent.interaction("Quick-Enter", "Path of Het"), 5);
+		add(ChatEvents.parse("Challenge complete: Path of Het. Duration: 0:52. Total: 7:00"), 14);
+		add(new GameEvent(GameEvent.Category.START, "Akkha fight started"), 15);
+		add(ChatEvents.parse("Challenge complete: Akkha. Duration: 3:20. Total: 9:00"), 35);
+		add(GameEvent.interaction("Begin", "Osmumten"), 40);
+		add(COUNT, 60);
+		List<RecordedEvent> lines = recording.getView().getLines().stream()
+			.map(line -> line.withKept(!line.getEvent().getName().startsWith(ChatEvents.CHALLENGE_COMPLETE)))
+			.collect(Collectors.toList());
+		Route route = Route.custom("id", "Akkha", RouteDetails.getKept(lines));
+		List<Split> run = new RouteDetails(lines, null).getRecordedRun(route);
+		assertEquals(List.of(10, 30, 55), run.stream().map(Split::getTicks).collect(Collectors.toList()));
+		assertEquals(Integer.valueOf(35), run.get(1).getLeft());
 	}
 }

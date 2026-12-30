@@ -1,0 +1,63 @@
+name: Suggest a speedrun
+description: Propose a speedrun that comes with the plugin for everyone
+title: "Speedrun: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Make the speedrun in the plugin first and do it at least twice, so that you know it times well.
+        See [what makes a good one](https://github.com/N3rkmind/osrs-speedrun-plugin/blob/master/CONTRIBUTING.md).
+  - type: input
+    id: name
+    attributes:
+      label: Name
+      description: What it should be called on its tile.
+      placeholder: x25 Tithe Farm
+    validations:
+      required: true
+  - type: textarea
+    id: events
+    attributes:
+      label: Events, in order
+      description: >
+        Open Edit speedrun and copy the names of the ticked events exactly as they are shown.
+        The first one starts the timer, the last one stops it.
+      placeholder: |
+        1. Use Logavano seed -> Tithe patch (25 times)
+        2. Water Logavano plant (50 times)
+        3. Harvest Logavano plant (25 times)
+    validations:
+      required: true
+  - type: textarea
+    id: differences
+    attributes:
+      label: What can differ between two runs?
+      description: Another way to start, another order, a mode, or a step that is sometimes skipped. Write "Nothing" if every run is the same.
+    validations:
+      required: true
+  - type: input
+    id: time
+    attributes:
+      label: A usual time
+      description: So that a wrong time is easy to notice.
+      placeholder: About 5 minutes
+  - type: input
+    id: picture
+    attributes:
+      label: Picture
+      description: The item, monster or object of the game that fits its tile best.
+      placeholder: A Logavano plant
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: The list of events in Edit speedrun helps the most. Hide your name and the chat first, because everyone can see this page.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send it
+      options:
+        - label: I did at least two runs with it, and both were timed correctly.
+          required: true
+        - label: I looked for the same suggestion in the other issues.
+          required: true

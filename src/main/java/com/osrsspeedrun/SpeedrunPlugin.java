@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import javax.annotation.Nullable;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
@@ -29,6 +30,7 @@ import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameObject;
 import net.runelite.api.GameState;
+import net.runelite.api.ItemContainer;
 import net.runelite.api.MenuAction;
 import net.runelite.api.NPC;
 import net.runelite.api.ObjectComposition;
@@ -45,8 +47,10 @@ import net.runelite.api.events.GameTick;
 import net.runelite.api.events.HitsplatApplied;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.StatChanged;
+import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
+import net.runelite.api.widgets.Widget;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.config.RuneScapeProfile;
@@ -84,7 +88,11 @@ public class SpeedrunPlugin extends Plugin
 	private static final String ROUTE_DETAILS_KEY = "routeDetails_";
 	private static final String ROUTE_OPTIONS_KEY = "routeOptions";
 	private static final String KNOWN_EVENTS_KEY = "knownEvents";
-	private static final String CUSTOM_LOOK_KEY = "customLook";
+	private static final String SET_UP_KEY = "setupDone";
+	private static final String FINISH_EFFECT_KEY = "finishEffect";
+	private static final String BETTER_EFFECT_KEY = "betterEffect";
+	private static final String BEST_EFFECT_KEY = "bestEffect";
+	private static final String OLD_ANIMATION_KEY = "finishAnimation";
 	private static final String SELECTED_ROUTE_KEY = "selectedRoute";
 
 	// A lap without a click for this many ticks is over.
@@ -143,6 +151,9 @@ public class SpeedrunPlugin extends Plugin
 	/** Whether the player stood next to it, and faced it if it is a character. */
 	private boolean reachedClicked;
 	private WorldArea clickedArea;
+	/** The item of the inventory the player last clicked something with, or -1 if the last click was without one. */
+	private int usedItem = -1;
+	private int usedItemCount;
 	private WorldPoint lastLocation;
 	private Skill gainedSkill;
 	/** The skill the interaction of this tick gave XP in, or null. */
@@ -175,13 +186,17 @@ public class SpeedrunPlugin extends Plugin
 	/** What is wrong with the run in progress, or null. */
 	private String warning;
 	private final KnownEvents knownEvents = new KnownEvents();
+	private final HerbiboarTrail herbiboarTrail = new HerbiboarTrail();
 
 	private final Set<GameObject> statues = new HashSet<>();
 	private volatile Finish finish;
+	/** That of the time of the last run, which stays longer than its celebration. */
+	private Color finishColor = Color.WHITE;
 
-	// The player's own look, kept while a preset is used, or null.
-	private Look customLook;
-	private final Set<String> goldSplits = new HashSet<>();
+	// Whether the player answered or skipped the questions of the first time.
+	private volatile boolean setUp;
+	/** The keys of the segments of this run that are the fastest so far. */
+	private final Set<String> goldSegments = new HashSet<>();
 	private Records records = new Records();
 
 	// The splits to compare with, chosen when the run starts, so a new record is still compared with the old one.
@@ -200,6 +215,9 @@ public class SpeedrunPlugin extends Plugin
 		overlay.addMenuEntry(MenuAction.RUNELITE_OVERLAY, "Reset", "Speedrun Splits", entry -> resetRun());
 		overlayManager.add(overlay);
 
+		migrateFinishAnimation();
+		// The panel opens on the questions otherwise.
+		loadSetUp();
 		SpeedrunPanel panel = new SpeedrunPanel(new PanelController());
 		navButton = NavigationButton.builder()
 			.tooltip("Speedrun Splits")
@@ -281,6 +299,7 @@ public class SpeedrunPlugin extends Plugin
 			// Time passes without game ticks here, so the time would be wrong.
 			statues.clear();
 			forgetActivity();
+			herbiboarTrail.reset();
 			if (recording != null)
 			{
 				recording.interrupt();
@@ -309,7 +328,17 @@ public class SpeedrunPlugin extends Plugin
 	{
 		MoonsState state = readState();
 		moonEvents.update(state).forEach(this::showEvent);
+		Player player = client.getLocalPlayer();
+		if (player != null && herbiboarTrail.update(player.getWorldLocation().getRegionID(), client::getVarbitValue))
+		{
+			showEvent(HerbiboarTrail.STARTED);
+		}
 		updateInteractions();
+		GameEvent begun = interactions.takeBegun();
+		if (begun != null)
+		{
+			knownEvents.use(begun);
+		}
 		List<GameEvent> events = TickEvents.arrange(tickEvents);
 		if (recording != null)
 		{
@@ -323,10 +352,18 @@ public class SpeedrunPlugin extends Plugin
 			events.stream()
 				.filter(event -> !lapEnded || event.getCategory() != GameEvent.Category.INTERACTION)
 				.forEach(this::addToRecording);
+			if (lapEnded)
+			{
+				recording.forgetBegun();
+			}
+			if (begun != null)
+			{
+				recording.begin(begun, clickedItems.get(begun.getKey()));
+			}
 		}
 		else if (run instanceof CustomRun)
 		{
-			update((CustomRun) run, events);
+			update((CustomRun) run, events, begun);
 			checkMode();
 		}
 		else
@@ -337,7 +374,7 @@ public class SpeedrunPlugin extends Plugin
 		updateView();
 	}
 
-	private void update(CustomRun customRun, List<GameEvent> events)
+	private void update(CustomRun customRun, List<GameEvent> events, @Nullable GameEvent begun)
 	{
 		customRun.tick();
 		for (GameEvent event : events)
@@ -347,9 +384,13 @@ public class SpeedrunPlugin extends Plugin
 			if (result == Run.Event.FINISHED && customRun.startNextLap())
 			{
 				// The result stays under the timer of the next lap.
-				goldSplits.clear();
+				goldSegments.clear();
 				chooseComparison();
 			}
+		}
+		if (begun != null)
+		{
+			handle(customRun.begin(begun));
 		}
 		if (customRun.isLap() && customRun.getPhase() == Run.Phase.RUNNING && client.getTickCount() - lastClickTick > LAP_BREAK)
 		{
@@ -376,8 +417,8 @@ public class SpeedrunPlugin extends Plugin
 		{
 			return;
 		}
-		List<Route> fitting = customRoutes.stream()
-			.filter(other -> other.sharesStart(route) && getMode(other) == mode)
+		List<Route> fitting = getRoutes().stream()
+			.filter(other -> other.sharesStart(route) && getMode(other) == mode && ((CustomRun) run).canGoOnAs(other))
 			.collect(Collectors.toList());
 		if (fitting.size() == 1)
 		{
@@ -430,7 +471,7 @@ public class SpeedrunPlugin extends Plugin
 			case STARTED:
 				finish = null;
 				recordsBefore = gson.toJson(records);
-				goldSplits.clear();
+				goldSegments.clear();
 				chooseComparison();
 				break;
 			case SPLIT:
@@ -442,7 +483,8 @@ public class SpeedrunPlugin extends Plugin
 				break;
 			case INCOMPLETE:
 				String missed = "Missed: " + ((CustomRun) run).getMissing().get(0).getName();
-				finish = new Finish(System.nanoTime(), false, false, missed);
+				finish = new Finish(System.nanoTime(), Outcome.SLOWER, false, missed);
+				finishColor = FinishPainter.getColor(finish);
 				if (config.announceFinish())
 				{
 					String time = options().getTimeFormat(config).ticks(run.getTicks());
@@ -450,7 +492,7 @@ public class SpeedrunPlugin extends Plugin
 				}
 				break;
 			case CANCELLED:
-				goldSplits.clear();
+				goldSegments.clear();
 				break;
 		}
 
@@ -533,6 +575,15 @@ public class SpeedrunPlugin extends Plugin
 		clickedNpc = event.getMenuEntry().getNpc();
 		reachedClicked = false;
 		clickedArea = clickedNpc == null ? findArea(event) : null;
+		Widget selected = event.getMenuAction().name().startsWith("WIDGET_TARGET") ? client.getSelectedWidget() : null;
+		usedItem = selected == null ? -1 : selected.getItemId();
+		usedItemCount = countUsedItem();
+	}
+
+	private int countUsedItem()
+	{
+		ItemContainer inventory = usedItem == -1 ? null : client.getItemContainer(InventoryID.INV);
+		return inventory == null ? 0 : inventory.count(usedItem);
 	}
 
 	private WorldArea findArea(MenuOptionClicked event)
@@ -594,6 +645,12 @@ public class SpeedrunPlugin extends Plugin
 			// Some of them take the player elsewhere at once.
 			distance = Math.min(distance, 1);
 		}
+		int count = countUsedItem();
+		if (count < usedItemCount)
+		{
+			interactions.spend();
+		}
+		usedItemCount = count;
 		GameEvent event = interactions.update(activity, moved, distance, gainedSkill, client.getTickCount());
 		interactionSkill = gainedSkill;
 		gainedSkill = null;
@@ -668,14 +725,14 @@ public class SpeedrunPlugin extends Plugin
 					clientThread.invoke(eventDrops::clear);
 				}
 				break;
-			case "finishAnimation":
-				clientThread.invoke(() ->
-				{
-					if (config.finishAnimation() && run.getPhase() != Run.Phase.RUNNING)
-					{
-						finish = new Finish(System.nanoTime(), true, true, "Example");
-					}
-				});
+			case FINISH_EFFECT_KEY:
+				previewFinish(Outcome.SLOWER);
+				break;
+			case BETTER_EFFECT_KEY:
+				previewFinish(Outcome.FASTER);
+				break;
+			case BEST_EFFECT_KEY:
+				previewFinish(Outcome.BEST);
 				break;
 			case "historySize":
 			case "comparison":
@@ -822,7 +879,7 @@ public class SpeedrunPlugin extends Plugin
 		{
 			if (records.addSegment(splits, i, keys.get(i)))
 			{
-				goldSplits.add(splits.get(i).getStep());
+				goldSegments.add(keys.get(i));
 			}
 		}
 		saveRecords();
@@ -839,25 +896,27 @@ public class SpeedrunPlugin extends Plugin
 			// The timer already shows the next lap.
 			detail = options().getTimeFormat(config).ticks(run.getTicks()) + " (" + detail + ")";
 		}
-		boolean newBest = records.addRun(run.getSplits());
+		// Before this run counts in it.
+		List<Split> average = records.getComparison(ComparisonSource.AVERAGE, options().getRuns(config), new Rooms(route));
+		boolean newBest = records.addRun(run.getSplits(), options().getRuns(config));
 		personalBests.put(route.getId(), lastTicks(records.getPersonalBest()));
 		saveRecords();
-		finish = new Finish(System.nanoTime(), newBest, true, detail);
+		finish = new Finish(System.nanoTime(), Outcome.of(run.getTicks(), newBest, average), true, detail);
+		finishColor = FinishPainter.getColor(finish);
 
 		if (config.announceFinish())
 		{
-			String message = route.getName() + ": " + options().getTimeFormat(config).ticks(run.getTicks()) + (newBest ? " (new personal best)" : "");
+			String message = route.getName() + (route.isVerified() ? " v" + route.getVersion() : "") + ": " + options().getTimeFormat(config).ticks(run.getTicks()) + (newBest ? " (new personal best)" : "");
 			client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", message, null);
 		}
 	}
 
-	private void removeLastRun()
+	/**
+	 * @param shown a run as it is in the view
+	 */
+	private void removeRun(List<Split> shown)
 	{
-		if (records.getHistory(1).isEmpty())
-		{
-			return;
-		}
-		records.removeLastRun(new Rooms(route));
+		records.removeRun(saved -> arrange(saved).equals(shown), new Rooms(route));
 		saveRecords();
 		loadRecords();
 	}
@@ -871,14 +930,14 @@ public class SpeedrunPlugin extends Plugin
 		finish = null;
 		warning = null;
 		run.reset();
-		goldSplits.clear();
+		goldSegments.clear();
 		chooseComparison();
 		updateView();
 	}
 
 	private void chooseComparison()
 	{
-		comparison = records.getComparison(options().getComparison(config), config.historySize(), new Rooms(route));
+		comparison = records.getComparison(options().getComparison(config), options().getRuns(config), new Rooms(route));
 		if (run instanceof CustomRun)
 		{
 			((CustomRun) run).expect(comparison);
@@ -895,7 +954,8 @@ public class SpeedrunPlugin extends Plugin
 			// The speedrun being edited may not exist here.
 			recording = null;
 		}
-		loadCustomLook();
+		migrateFinishAnimation();
+		loadSetUp();
 		loadKnownEvents();
 		loadRouteOptions();
 		customRoutes.clear();
@@ -907,7 +967,8 @@ public class SpeedrunPlugin extends Plugin
 				Route[] saved = gson.fromJson(json, Route[].class);
 				if (saved != null)
 				{
-					Arrays.stream(saved).filter(route -> route != null && route.isValid()).forEach(customRoutes::add);
+					// The player who recorded a verified speedrun has it saved as their own too.
+					Arrays.stream(saved).filter(route -> route != null && route.isValid() && !route.isVerified()).forEach(customRoutes::add);
 				}
 			}
 			catch (JsonParseException e)
@@ -919,7 +980,7 @@ public class SpeedrunPlugin extends Plugin
 		loadRouteDetails();
 
 		String selected = configManager.getConfiguration(SpeedrunConfig.GROUP, SELECTED_ROUTE_KEY);
-		setRoute(customRoutes.stream().filter(route -> route.getId().equals(selected)).findFirst().orElse(Route.MOONS));
+		setRoute(getRoutes().stream().filter(route -> route.getId().equals(selected)).findFirst().orElse(Route.MOONS));
 	}
 
 	private void setRoute(Route route)
@@ -961,7 +1022,7 @@ public class SpeedrunPlugin extends Plugin
 		}
 	}
 
-	private void saveRecording(String name, List<RecordedEvent> lines, RouteOptions options)
+	private void saveRecording(String name, List<RecordedEvent> lines, List<String> otherStarts, RouteOptions options)
 	{
 		if (recording == null)
 		{
@@ -969,13 +1030,16 @@ public class SpeedrunPlugin extends Plugin
 		}
 		Route edited = recording.getEdited();
 		List<GameEvent> kept = RouteDetails.getKept(lines);
+		List<String> others = otherStarts.isEmpty() ? null : List.copyOf(otherStarts);
+		String startName = lines.stream().filter(RecordedEvent::isKept).findFirst()
+			.map(line -> line.getSplitName() == null ? line.getEvent().getName() : line.getSplitName()).orElse("");
 		RouteDetails details = new RouteDetails(lines, recording.getMode());
 		if (edited == null)
 		{
 			// Another account may have logged in since, and has its own records.
 			boolean sameAccount = Objects.equals(recording.getAccount(), configManager.getRSProfileKey());
 			recording = null;
-			Route route = Route.custom(UUID.randomUUID().toString(), name, kept);
+			Route route = Route.custom(UUID.randomUUID().toString(), name, kept).withOtherStarts(others).withStartName(startName);
 			addRoute(route, options, details);
 			addRecordedRun(sameAccount ? details.getRecordedRun(route) : null);
 			return;
@@ -985,13 +1049,13 @@ public class SpeedrunPlugin extends Plugin
 		List<Split> recorded = getDetails(edited).getRecordedRun(edited);
 		boolean hasRecorded = recorded != null && records.getHistory(Records.MAX_HISTORY).contains(recorded);
 		recording = null;
-		Route changed = Route.custom(edited.getId(), name, kept);
-		if (!RouteDetails.keys(kept).equals(RouteDetails.keys(edited.getEvents())))
+		Route changed = Route.custom(edited.getId(), name, kept).withOtherStarts(others).withStartName(startName);
+		if (!changed.hasSameEvents(edited))
 		{
 			if (versioned)
 			{
 				Set<String> names = customRoutes.stream().map(Route::getName).collect(Collectors.toSet());
-				changed = Route.custom(UUID.randomUUID().toString(), name.equals(edited.getName()) ? Route.nextVersion(name, names) : name, kept);
+				changed = Route.custom(UUID.randomUUID().toString(), name.equals(edited.getName()) ? Route.nextVersion(name, names) : name, kept).withOtherStarts(others).withStartName(startName);
 				addRoute(changed, options, details);
 				addRecordedRun(hasRecorded ? details.getRecordedRun(changed) : null);
 				return;
@@ -1004,10 +1068,12 @@ public class SpeedrunPlugin extends Plugin
 			hasRecorded = false;
 		}
 		customRoutes.set(customRoutes.indexOf(edited), changed);
+		int runsKept = routeOptions.getOrDefault(edited.getId(), RouteOptions.DEFAULT).getRuns(config);
 		setOptions(changed, options);
 		setDetails(changed, details);
 		saveRoutes();
 		selectRoute(changed);
+		eraseRuns(runsKept);
 		addRecordedRun(hasRecorded ? details.getRecordedRun(changed) : null);
 	}
 
@@ -1023,9 +1089,9 @@ public class SpeedrunPlugin extends Plugin
 		for (int i = 0; i < splits.size(); i++)
 		{
 			// It was done in the order of the route.
-			records.addSegment(splits, i, Records.segmentKey(i, splits.get(i).getStep()));
+			records.addSegment(splits, i, Records.getSegmentKey(splits, i, new Rooms(route)));
 		}
-		records.addRun(splits);
+		records.addRun(splits, options().getRuns(config));
 		saveRecords();
 		loadRecords();
 	}
@@ -1081,7 +1147,7 @@ public class SpeedrunPlugin extends Plugin
 
 	private void editRoute()
 	{
-		if (route.isCustom())
+		if (!route.isVerified())
 		{
 			RouteDetails details = getDetails(route);
 			recording = new Recording(route, details.getLines(route), isVersioned(route));
@@ -1123,9 +1189,14 @@ public class SpeedrunPlugin extends Plugin
 			try
 			{
 				Records saved = gson.fromJson(json, Records.class);
-				if (saved != null && saved.isValid(route))
+				if (saved != null)
 				{
-					return saved;
+					// First, because the times of an earlier version may not fit the steps of this one.
+					saved.update(route.getVersion());
+					if (saved.isValid(route))
+					{
+						return saved;
+					}
 				}
 			}
 			catch (JsonParseException e)
@@ -1133,7 +1204,9 @@ public class SpeedrunPlugin extends Plugin
 				log.warn("Could not read the saved records of {}", route.getName(), e);
 			}
 		}
-		return new Records();
+		Records none = new Records();
+		none.update(route.getVersion());
+		return none;
 	}
 
 	private void saveRecords()
@@ -1141,7 +1214,16 @@ public class SpeedrunPlugin extends Plugin
 		configManager.setRSProfileConfiguration(SpeedrunConfig.GROUP, recordsKey(route), gson.toJson(records));
 	}
 
+	/**
+	 * @return the look of the selected speedrun, or the one of the settings if it has none or the player wants no other
+	 */
 	private Look getLook()
+	{
+		Look own = options().getLook();
+		return own != null && config.ownLooks() ? own.withHidden(own.isHidden() || !config.showOverlay()) : getPluginLook();
+	}
+
+	private Look getPluginLook()
 	{
 		Set<Section> sections = EnumSet.noneOf(Section.class);
 		addIf(sections, Section.TITLE, config.showTitle());
@@ -1153,7 +1235,7 @@ public class SpeedrunPlugin extends Plugin
 		addIf(sections, Section.PREVIOUS_SEGMENT, config.showPreviousSegment());
 		addIf(sections, Section.BEST_POSSIBLE_TIME, config.showBestPossibleTime());
 		addIf(sections, Section.SUM_OF_BEST, config.showSumOfBest());
-		return new Look(sections, config.graphs());
+		return new Look(sections, config.graphs(), !config.showOverlay());
 	}
 
 	private static void addIf(Set<Section> sections, Section section, boolean shown)
@@ -1166,14 +1248,8 @@ public class SpeedrunPlugin extends Plugin
 
 	private void setLook(Look look)
 	{
-		Look current = getLook();
-		if (current.getPreset() == null)
-		{
-			customLook = current;
-			configManager.setConfiguration(SpeedrunConfig.GROUP, CUSTOM_LOOK_KEY, gson.toJson(current));
-		}
-
 		Set<Section> sections = look.getSections();
+		setShown("showOverlay", !look.isHidden());
 		setShown("showTitle", sections.contains(Section.TITLE));
 		setShown("showSplits", sections.contains(Section.SPLITS));
 		setShown("showTimer", sections.contains(Section.TIMER));
@@ -1224,6 +1300,7 @@ public class SpeedrunPlugin extends Plugin
 				if (saved != null)
 				{
 					saved.values().removeIf(Objects::isNull);
+					saved.replaceAll((id, options) -> options.getLook() == null || options.getLook().isValid() ? options : options.withLook(null));
 					routeOptions.putAll(saved);
 				}
 			}
@@ -1274,6 +1351,22 @@ public class SpeedrunPlugin extends Plugin
 		}
 	}
 
+	/**
+	 * Erases the runs of the selected route that are too many, if the player just chose to keep fewer. Any other change
+	 * leaves them until the next run.
+	 *
+	 * @param before how many were kept
+	 */
+	private void eraseRuns(int before)
+	{
+		int now = options().getRuns(config);
+		if (now < before && records.keepLast(now))
+		{
+			saveRecords();
+			updateView();
+		}
+	}
+
 	private RouteOptions options()
 	{
 		return routeOptions.getOrDefault(route.getId(), RouteOptions.DEFAULT);
@@ -1313,48 +1406,67 @@ public class SpeedrunPlugin extends Plugin
 		}
 	}
 
-	private void loadCustomLook()
+	private void previewFinish(Outcome outcome)
 	{
-		customLook = null;
-		String json = configManager.getConfiguration(SpeedrunConfig.GROUP, CUSTOM_LOOK_KEY);
-		if (json != null)
+		clientThread.invoke(() ->
 		{
-			try
+			if (FinishEffect.of(config, outcome) != FinishEffect.NONE && run.getPhase() != Run.Phase.RUNNING)
 			{
-				Look saved = gson.fromJson(json, Look.class);
-				if (saved != null && saved.getSections() != null && saved.getGraphs() != null)
-				{
-					customLook = saved;
-				}
+				finish = new Finish(System.nanoTime(), outcome, true, "Example");
 			}
-			catch (JsonParseException e)
-			{
-				log.warn("Could not read the saved look", e);
-			}
+		});
+	}
+
+	/** One setting turned all animations off in the first version. */
+	private void migrateFinishAnimation()
+	{
+		String saved = configManager.getConfiguration(SpeedrunConfig.GROUP, OLD_ANIMATION_KEY);
+		if (saved == null)
+		{
+			return;
 		}
+		if (!Boolean.parseBoolean(saved))
+		{
+			configManager.setConfiguration(SpeedrunConfig.GROUP, FINISH_EFFECT_KEY, FinishEffect.NONE);
+			configManager.setConfiguration(SpeedrunConfig.GROUP, BETTER_EFFECT_KEY, FinishEffect.NONE);
+			configManager.setConfiguration(SpeedrunConfig.GROUP, BEST_EFFECT_KEY, FinishEffect.NONE);
+		}
+		configManager.unsetConfiguration(SpeedrunConfig.GROUP, OLD_ANIMATION_KEY);
+	}
+
+	private void loadSetUp()
+	{
+		setUp = Boolean.parseBoolean(configManager.getConfiguration(SpeedrunConfig.GROUP, SET_UP_KEY));
 	}
 
 	private void updateView()
 	{
 		List<Split> comparison = arrange(this.comparison);
 		List<String> segments = getSegmentKeys();
+		// The step of a split can still change after the death of a boss, when the player enters another path than expected.
+		Set<String> goldSplits = IntStream.range(0, run.getSplits().size())
+			.filter(i -> goldSegments.contains(segments.get(i)))
+			.mapToObj(i -> run.getSplits().get(i).getStep())
+			.collect(Collectors.toSet());
 		DeltaGraph graph = DeltaGraph.build(run, comparison, goldSplits);
+		Look pluginLook = getPluginLook();
 		List<SplitRow> rows = SplitRows.build(run, route, comparison, goldSplits, options().getTimeFormat(config), options().getSplitTimes(config),
 			getDetails(route).getSplitNames(route));
 		List<Split> splits = run.getSplits();
 		int splitStart = splits.isEmpty() ? 0 : splits.get(splits.size() - 1).getTicks();
-		List<List<Split>> history = records.getHistory(config.historySize()).stream().map(this::arrange).collect(Collectors.toList());
+		List<List<Split>> history = records.getHistory(options().getRuns(config)).stream().map(this::arrange).collect(Collectors.toList());
 		view = new SplitsView(route, getRoutes(), describePersonalBests(), recording == null ? null : recording.getView(), getMode(route), warning,
-			customRoutes.stream().anyMatch(other -> !other.equals(route) && other.sharesStart(route)), RaidMode.ofCount(route), run.getPhase(), run.getTicks(), System.nanoTime(),
-			rows, List.copyOf(splits), List.copyOf(comparison), comparisonName, comparisonColor, getLook(), customLook, splitStart, SplitRows.currentSegment(run, comparison), getTimerColor(graph), getPersonalBestText(),
+			getRoutes().stream().anyMatch(other -> !other.equals(route) && other.sharesStart(route)), RaidMode.ofCount(route), run.getPhase(), run.getTicks(), System.nanoTime(),
+			rows, SplitGroup.build(rows, run instanceof CustomRun ? ((CustomRun) run).getStartKey() : null, run.getPhase(), splits, comparison, options().getTimeFormat(config), options().getSplitTimes(config)),
+			List.copyOf(splits), List.copyOf(comparison), comparisonName, comparisonColor, getLook(), splitStart, SplitRows.currentSegment(run, comparison), getTimerColor(graph), getPersonalBestText(),
 			graph, SplitRows.previousSegment(run, comparison),
 			records.getBestPossibleTime(run.getSplits(), run.getTicks(), segments.subList(splits.size(), segments.size())),
-			records.getSumOfBest(segments), options().getTimeFormat(config), List.copyOf(history), arrange(records.getPersonalBest()), config.openCurrentSplit(), options());
+			records.getSumOfBest(segments), options().getTimeFormat(config), List.copyOf(history), arrange(records.getPersonalBest()), config.openCurrentSplit(), options(), RouteOptions.DEFAULT.resolve(config, pluginLook), List.copyOf(records.getOutdated()));
 	}
 
 	boolean isOverlayVisible()
 	{
-		if (!config.showOverlay())
+		if (getLook().isHidden())
 		{
 			return false;
 		}
@@ -1373,8 +1485,7 @@ public class SpeedrunPlugin extends Plugin
 
 	private List<Route> getRoutes()
 	{
-		List<Route> routes = new ArrayList<>();
-		routes.add(Route.MOONS);
+		List<Route> routes = new ArrayList<>(Route.VERIFIED);
 		routes.addAll(customRoutes);
 		return List.copyOf(routes);
 	}
@@ -1384,6 +1495,10 @@ public class SpeedrunPlugin extends Plugin
 		if (run.getPhase() == Run.Phase.WAITING)
 		{
 			return Color.WHITE;
+		}
+		if (run.getPhase() == Run.Phase.FINISHED)
+		{
+			return finishColor;
 		}
 		return graph.getLatestDelta() <= 0 ? SplitsPainter.AHEAD : SplitsPainter.BEHIND;
 	}
@@ -1412,12 +1527,6 @@ public class SpeedrunPlugin extends Plugin
 		}
 
 		@Override
-		public boolean isResultOverGame()
-		{
-			return config.showOverlay() && getFinish() != null;
-		}
-
-		@Override
 		public void reset()
 		{
 			clientThread.invoke(SpeedrunPlugin.this::resetRun);
@@ -1430,16 +1539,67 @@ public class SpeedrunPlugin extends Plugin
 		}
 
 		@Override
-		public void choose(@Nullable Look.Preset preset)
+		public void setLook(Look look)
+		{
+			clientThread.invoke(() -> SpeedrunPlugin.this.setLook(look));
+		}
+
+		@Override
+		public boolean hasOwnLooks()
+		{
+			return config.ownLooks();
+		}
+
+		@Override
+		public void setOwnLooks(boolean ownLooks)
+		{
+			clientThread.invoke(() -> configManager.setConfiguration(SpeedrunConfig.GROUP, "ownLooks", ownLooks));
+		}
+
+		@Override
+		public boolean isSetUp()
+		{
+			return setUp;
+		}
+
+		@Override
+		public void finishSetUp()
+		{
+			// At once, because the panel asks again before the client thread gets to it.
+			setUp = true;
+			clientThread.invoke(() -> configManager.setConfiguration(SpeedrunConfig.GROUP, SET_UP_KEY, true));
+		}
+
+		@Override
+		public void setDefaults(RouteOptions defaults)
 		{
 			clientThread.invoke(() ->
 			{
-				Look look = preset == null ? customLook : preset.look;
-				if (look != null)
-				{
-					setLook(look);
-				}
+				setDefault("timeFormat", defaults.getTimeFormat());
+				setDefault("splitTimes", defaults.getSplitTimes());
+				setDefault("comparison", defaults.getComparison());
 			});
+		}
+
+		private void setDefault(String key, @Nullable Enum<?> value)
+		{
+			if (value != null)
+			{
+				configManager.setConfiguration(SpeedrunConfig.GROUP, key, value.name());
+			}
+		}
+
+		@Override
+		public FinishEffect getFinishEffect(Outcome outcome)
+		{
+			return FinishEffect.of(config, outcome);
+		}
+
+		@Override
+		public void setFinishEffect(Outcome outcome, FinishEffect effect)
+		{
+			String key = outcome == Outcome.BEST ? BEST_EFFECT_KEY : outcome == Outcome.FASTER ? BETTER_EFFECT_KEY : FINISH_EFFECT_KEY;
+			clientThread.invoke(() -> configManager.setConfiguration(SpeedrunConfig.GROUP, key, effect));
 		}
 
 		@Override
@@ -1455,9 +1615,9 @@ public class SpeedrunPlugin extends Plugin
 		}
 
 		@Override
-		public void removeLastRun()
+		public void removeRun(List<Split> run)
 		{
-			clientThread.invoke(SpeedrunPlugin.this::removeLastRun);
+			clientThread.invoke(() -> SpeedrunPlugin.this.removeRun(run));
 		}
 
 		@Override
@@ -1500,6 +1660,12 @@ public class SpeedrunPlugin extends Plugin
 		}
 
 		@Override
+		public List<GameEvent> getUsedEvents()
+		{
+			return knownEvents.getUsed();
+		}
+
+		@Override
 		public void addToRecording(GameEvent event)
 		{
 			clientThread.invoke(() ->
@@ -1525,10 +1691,11 @@ public class SpeedrunPlugin extends Plugin
 		@Override
 		public void loadPicture(Route route, Consumer<BufferedImage> onLoaded)
 		{
+			String own = RoutePictures.findOwn(route);
 			HiscoreSkill skill = RoutePictures.find(route);
-			if (skill == null)
+			if (own != null || skill == null)
 			{
-				onLoaded.accept(ImageUtil.loadImageResource(SpeedrunPlugin.class, "panel_icon.png"));
+				onLoaded.accept(ImageUtil.loadImageResource(SpeedrunPlugin.class, own == null ? "panel_icon.png" : own));
 				return;
 			}
 			spriteManager.getSpriteAsync(skill.getSpriteId(), 0, (Consumer<BufferedImage>) picture ->
@@ -1536,11 +1703,11 @@ public class SpeedrunPlugin extends Plugin
 		}
 
 		@Override
-		public void save(String name, List<RecordedEvent> lines, RouteOptions options)
+		public void save(String name, List<RecordedEvent> lines, List<String> otherStarts, RouteOptions options)
 		{
 			clientThread.invoke(() ->
 			{
-				saveRecording(name, lines, options);
+				saveRecording(name, lines, otherStarts, options);
 				updateView();
 			});
 		}
@@ -1585,7 +1752,15 @@ public class SpeedrunPlugin extends Plugin
 		{
 			clientThread.invoke(() ->
 			{
+				Look look = options.getLook();
+				if (look != null && !look.equals(options().getLook()) && !look.isHidden())
+				{
+					// Hidden for all speedruns until now, but the player wants to see this one.
+					setShown("showOverlay", true);
+				}
+				int kept = options().getRuns(config);
 				SpeedrunPlugin.this.setOptions(route, options);
+				eraseRuns(kept);
 				updateComparison();
 			});
 		}

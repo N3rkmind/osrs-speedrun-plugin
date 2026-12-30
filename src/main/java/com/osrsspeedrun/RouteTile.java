@@ -1,7 +1,6 @@
 package com.osrsspeedrun;
 
 import java.awt.AlphaComposite;
-import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
@@ -11,34 +10,34 @@ import java.awt.Graphics2D;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
-import javax.annotation.Nullable;
 import javax.swing.JComponent;
 import net.runelite.client.ui.FontManager;
 
 /**
- * A large square on the home page: a speedrun over its picture, or the one that makes a new speedrun.
+ * A large square on the home page: a speedrun over its picture.
  */
 class RouteTile extends JComponent
 {
 	private static final int SIZE = 102;
 	private static final int PICTURE_SIZE = 76;
 	private static final Color HOVER = new Color(255, 255, 255, 18);
+	/** Hard to see on purpose: only for who looks for it. */
+	private static final Color VERSION_BAND = new Color(255, 255, 255, 10);
+	static final Color VERSION_TEXT = new Color(255, 255, 255, 70);
 
-	@Nullable
 	private final String name;
 	private String detail = "";
 	private Color detailColor = SplitsPainter.DIMMED;
 	private BufferedImage picture;
+	/** Null unless it comes with the plugin. */
+	private String version;
 	private boolean selected;
 	private boolean hovered;
 
-	/**
-	 * @param name the name of the speedrun, or null for the tile that makes a new one
-	 */
-	RouteTile(@Nullable String name, Runnable onClick)
+	RouteTile(String name, Runnable onClick)
 	{
 		this.name = name;
-		setToolTipText(name == null ? "Do a run once and choose its splits" : name);
+		setToolTipText(name);
 		setPreferredSize(new Dimension(SIZE, SIZE));
 		setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		addMouseListener(new MouseAdapter()
@@ -73,6 +72,14 @@ class RouteTile extends JComponent
 		repaint();
 	}
 
+	/** Marks a speedrun that comes with the plugin. */
+	void setVerified(int version)
+	{
+		this.version = "v" + version;
+		setToolTipText(name + ", version " + version + ". " + VerifiedBadge.MEANING);
+		repaint();
+	}
+
 	void setPicture(BufferedImage picture)
 	{
 		this.picture = picture;
@@ -87,19 +94,17 @@ class RouteTile extends JComponent
 		int height = getHeight();
 		Stone.paintHero(graphics, 0, 0, width, height);
 
-		if (name == null)
+		paintPicture(graphics, width);
+		graphics.setPaint(new GradientPaint(0, height / 2f - 10, new Color(21, 17, 11, 0), 0, height - 24, new Color(21, 17, 11, 225)));
+		graphics.fillRect(2, 2, width - 4, height - 4);
+		graphics.setFont(FontManager.getRunescapeBoldFont());
+		paintName(graphics, width - 12, height - 21);
+		graphics.setFont(FontManager.getRunescapeSmallFont());
+		SplitsPainter.drawLeft(graphics, detail, 6, height - 7, detailColor);
+		if (version != null)
 		{
-			paintNew(graphics, width, height);
-		}
-		else
-		{
-			paintPicture(graphics, width);
-			graphics.setPaint(new GradientPaint(0, height / 2f - 10, new Color(21, 17, 11, 0), 0, height - 24, new Color(21, 17, 11, 225)));
-			graphics.fillRect(2, 2, width - 4, height - 4);
-			graphics.setFont(FontManager.getRunescapeBoldFont());
-			paintName(graphics, width - 12, height - 21);
-			graphics.setFont(FontManager.getRunescapeSmallFont());
-			SplitsPainter.drawLeft(graphics, detail, 6, height - 7, detailColor);
+			VerifiedBadge.paint(graphics, width - VerifiedBadge.SIZE - 5, 5);
+			paintVersion(graphics, width, height);
 		}
 
 		if (hovered)
@@ -114,6 +119,16 @@ class RouteTile extends JComponent
 			graphics.drawRect(1, 1, width - 3, height - 3);
 		}
 		graphics.dispose();
+	}
+
+	private void paintVersion(Graphics2D graphics, int width, int height)
+	{
+		int bandWidth = graphics.getFontMetrics().stringWidth(version) + 6;
+		int left = width - 2 - bandWidth;
+		graphics.setColor(VERSION_BAND);
+		graphics.fillRect(left, height - 15, bandWidth, 13);
+		graphics.setColor(VERSION_TEXT);
+		graphics.drawString(version, left + 3, height - 4);
 	}
 
 	private void paintPicture(Graphics2D graphics, int width)
@@ -147,19 +162,5 @@ class RouteTile extends JComponent
 		}
 		SplitsPainter.drawLeft(graphics, name.substring(0, end), 6, bottom - 14, Color.WHITE);
 		SplitsPainter.drawLeft(graphics, SplitsPainter.fit(graphics, name.substring(end + 1), width), 6, bottom, Color.WHITE);
-	}
-
-	private static void paintNew(Graphics2D graphics, int width, int height)
-	{
-		int x = width / 2;
-		int y = height / 2 - 12;
-		graphics.setColor(Stone.ORANGE);
-		graphics.setStroke(new BasicStroke(3));
-		graphics.drawLine(x - 12, y, x + 12, y);
-		graphics.drawLine(x, y - 12, x, y + 12);
-		graphics.setStroke(new BasicStroke(1));
-		graphics.setFont(FontManager.getRunescapeFont());
-		String text = "New speedrun";
-		SplitsPainter.drawLeft(graphics, text, (width - graphics.getFontMetrics().stringWidth(text)) / 2, height - 21, Color.WHITE);
 	}
 }

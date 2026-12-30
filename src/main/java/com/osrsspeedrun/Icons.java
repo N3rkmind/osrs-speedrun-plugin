@@ -24,6 +24,9 @@ class Icons
 
 	static final ImageIcon SETTINGS = new ImageIcon(gear());
 	static final ImageIcon BACK = new ImageIcon(arrow());
+	static final ImageIcon EDIT = new ImageIcon(pencil());
+
+	static final ImageIcon EYE = new ImageIcon(eye());
 
 	static final ImageIcon START = new ImageIcon(start());
 	static final ImageIcon FINISH = new ImageIcon(flag());
@@ -92,6 +95,106 @@ class Icons
 		graphics.drawLine(3, 9, 15, 9);
 		graphics.dispose();
 		return image;
+	}
+
+	private static BufferedImage pencil()
+	{
+		BufferedImage image = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D graphics = start(image);
+		graphics.fillPolygon(new int[]{3, 4, 7}, new int[]{15, 11, 14}, 3);
+		graphics.fillPolygon(new int[]{5, 11, 14, 8}, new int[]{10, 4, 7, 13}, 4);
+		graphics.fillPolygon(new int[]{12, 13, 16, 15}, new int[]{3, 2, 5, 6}, 4);
+		graphics.dispose();
+		return image;
+	}
+
+	private static BufferedImage eye()
+	{
+		BufferedImage image = new BufferedImage(34, 24, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D graphics = start(image);
+		// Where two circles meet.
+		Area eye = new Area(circle(17, 18.2, 16.8));
+		eye.intersect(new Area(circle(17, 5.8, 16.8)));
+		eye.subtract(new Area(circle(17, 12, 6.8)));
+		eye.add(new Area(circle(17, 12, 4.3)));
+		graphics.fill(eye);
+		graphics.dispose();
+		return image;
+	}
+
+	/** What a setting of a speedrun is about, in any size. */
+	enum Symbol
+	{
+		CLOCK
+		{
+			@Override
+			void draw(Graphics2D graphics)
+			{
+				graphics.draw(circle(6, 6, 5));
+				graphics.drawLine(6, 6, 6, 3);
+				graphics.drawLine(6, 6, 8, 7);
+			}
+		},
+		SPLITS
+		{
+			@Override
+			void draw(Graphics2D graphics)
+			{
+				graphics.fillRect(1, 2, 10, 2);
+				graphics.fillRect(1, 5, 7, 2);
+				graphics.fillRect(1, 8, 4, 2);
+			}
+		},
+		BARS
+		{
+			@Override
+			void draw(Graphics2D graphics)
+			{
+				graphics.fillRect(1, 7, 2, 4);
+				graphics.fillRect(5, 3, 2, 8);
+				graphics.fillRect(9, 5, 2, 6);
+			}
+		},
+		WAND
+		{
+			@Override
+			void draw(Graphics2D graphics)
+			{
+				graphics.drawLine(1, 11, 7, 5);
+				graphics.fillPolygon(new int[]{8, 9, 12, 9, 8, 7, 4, 7}, new int[]{0, 3, 4, 5, 8, 5, 4, 3}, 8);
+				graphics.fillRect(2, 2, 1, 1);
+				graphics.fillRect(10, 9, 1, 1);
+			}
+		},
+		WINDOW
+		{
+			@Override
+			void draw(Graphics2D graphics)
+			{
+				graphics.drawRect(1, 1, 10, 10);
+				graphics.fillRect(3, 3, 6, 2);
+			}
+		};
+
+		/** Draws it in a square of 12 by 12. */
+		abstract void draw(Graphics2D graphics);
+
+		void paint(Graphics2D target, int x, int y, int size)
+		{
+			Graphics2D graphics = (Graphics2D) target.create();
+			graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			graphics.translate(x, y);
+			graphics.scale(size / 12.0, size / 12.0);
+			graphics.setColor(Stone.ORANGE);
+			graphics.setStroke(new BasicStroke(1.4f));
+			draw(graphics);
+			graphics.dispose();
+		}
+	}
+
+	private static Ellipse2D circle(double x, double y, double radius)
+	{
+		return new Ellipse2D.Double(x - radius, y - radius, 2 * radius, 2 * radius);
 	}
 
 	private static Graphics2D start(BufferedImage image)

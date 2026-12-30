@@ -2,6 +2,7 @@ package com.osrsspeedrun;
 
 import java.awt.Dimension;
 import java.awt.Graphics2D;
+import java.awt.geom.AffineTransform;
 import java.util.EnumSet;
 import java.util.Set;
 import javax.inject.Inject;
@@ -35,6 +36,14 @@ class SplitsOverlay extends Overlay
 		{
 			SplitsView view = plugin.getView();
 			Set<Section> sections = getSections(view);
+			Finish finish = plugin.getFinish();
+			AffineTransform still = graphics.getTransform();
+			if (finish != null)
+			{
+				int all = SplitsPainter.height(view, sections) + (view.getWarning() == null ? 0 : SplitsPainter.WARNING_HEIGHT)
+					+ FinishPainter.BANNER_HEIGHT + (config.finishCountdown() ? FinishPainter.COUNTDOWN_HEIGHT : 0);
+				FinishPainter.bump(graphics, finish, FinishEffect.of(config, finish.getOutcome()), WIDTH, all);
+			}
 			SplitsPainter.paint(graphics, view, WIDTH, sections);
 			height = SplitsPainter.height(view, sections);
 			if (view.getWarning() != null)
@@ -43,10 +52,10 @@ class SplitsOverlay extends Overlay
 				height += SplitsPainter.WARNING_HEIGHT;
 			}
 
-			Finish finish = plugin.getFinish();
 			if (finish != null)
 			{
-				FinishPainter.paintBanner(graphics, finish, height, WIDTH, config.finishAnimation());
+				FinishEffect effect = FinishEffect.of(config, finish.getOutcome());
+				FinishPainter.paintBanner(graphics, finish, height, WIDTH, effect != FinishEffect.NONE);
 				height += FinishPainter.BANNER_HEIGHT;
 				if (config.finishCountdown())
 				{
@@ -54,11 +63,12 @@ class SplitsOverlay extends Overlay
 					FinishPainter.paintCountdown(graphics, finish, left, height, WIDTH);
 					height += FinishPainter.COUNTDOWN_HEIGHT;
 				}
-				if (config.finishAnimation() && finish.isCounted())
+				if (finish.isCounted())
 				{
-					FinishPainter.paintEffects(graphics, finish, WIDTH, height);
+					FinishPainter.paintEffects(graphics, finish, effect, WIDTH, height);
 				}
 			}
+			graphics.setTransform(still);
 		}
 
 		EventDrops drops = plugin.getEventDrops();

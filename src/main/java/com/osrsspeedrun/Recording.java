@@ -37,8 +37,13 @@ class Recording
 	private final List<RecordedEvent> lines = new ArrayList<>();
 	private int nextNumber;
 	@Getter
-	@Setter
 	private boolean paused;
+	/** What the player is doing now, shown last until it counts. Null if it counted already. */
+	@Nullable
+	private RecordedEvent begun;
+	/** What was taken back before it counted. */
+	@Nullable
+	private String undone;
 	@Getter
 	@Nullable
 	private final Route edited;
@@ -71,6 +76,32 @@ class Recording
 	}
 
 	/**
+	 * Shows what the player began to do, which may only count much later. Attacks share a line, so they wait.
+	 */
+	void begin(GameEvent event, @Nullable Integer item)
+	{
+		undone = null;
+		begun = paused || isFull() || event.isAttack() ? null : new RecordedEvent(nextNumber, event, null, 1, null, item, null, null);
+	}
+
+	void forgetBegun()
+	{
+		begun = null;
+	}
+
+	void setPaused(boolean paused)
+	{
+		if (paused && begun != null)
+		{
+			// The player saw it in the list, so it stays there.
+			lines.add(begun);
+			nextNumber++;
+		}
+		begun = null;
+		this.paused = paused;
+	}
+
+	/**
 	 * Adds something the player did. Attacks on the same kind of monster share a line until the player does something else.
 	 */
 	void add(GameEvent event, int tick, @Nullable Skill skill, @Nullable Integer item, @Nullable String account)
@@ -78,6 +109,16 @@ class Recording
 		if (paused)
 		{
 			return;
+		}
+		if (event.getCategory() == GameEvent.Category.INTERACTION)
+		{
+			begun = null;
+			boolean takenBack = event.getKey().equals(undone);
+			undone = null;
+			if (takenBack)
+			{
+				return;
+			}
 		}
 		if (interrupted || !Objects.equals(account, this.account))
 		{
@@ -114,7 +155,12 @@ class Recording
 
 	void undo()
 	{
-		if (!lines.isEmpty())
+		if (begun != null)
+		{
+			undone = begun.getEvent().getKey();
+			begun = null;
+		}
+		else if (!lines.isEmpty())
 		{
 			lines.remove(lines.size() - 1);
 		}
@@ -123,6 +169,7 @@ class Recording
 	void clear()
 	{
 		lines.clear();
+		begun = null;
 		paused = false;
 	}
 
@@ -132,6 +179,7 @@ class Recording
 	void interrupt()
 	{
 		interrupted = true;
+		begun = null;
 	}
 
 	private boolean isFull()
@@ -141,6 +189,12 @@ class Recording
 
 	View getView()
 	{
-		return new View(List.copyOf(lines), paused, isFull(), edited, versioned);
+		List<RecordedEvent> shown = new ArrayList<>(lines);
+		if (begun != null)
+		{
+			// The number is that of the next line, so that it stays the same line once it counts.
+			shown.add(begun.withNumber(nextNumber));
+		}
+		return new View(List.copyOf(shown), paused, isFull(), edited, versioned);
 	}
 }

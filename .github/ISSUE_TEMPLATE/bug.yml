@@ -1,0 +1,28 @@
+name: Something is wrong
+description: A time, a split or a page that is not right
+title: "Bug: "
+body:
+  - type: input
+    id: speedrun
+    attributes:
+      label: Which speedrun?
+      placeholder: Tombs of Amascut
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what should have?
+      placeholder: The timer went on after I opened the chest. It should have stopped.
+    validations:
+      required: true
+  - type: textarea
+    id: again
+    attributes:
+      label: How can it happen again?
+      description: What you did just before, step by step. Say so if it only happened once.
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Hide your name and the chat first, because everyone can see this page.

@@ -1,0 +1,18 @@
+name: Become a maintainer
+description: Tell us that you want to help run this project
+title: "Maintainer: "
+body:
+  - type: textarea
+    id: help
+    attributes:
+      label: What would you like to take care of?
+      description: Such as the speedruns of one activity, the code or the answers to issues.
+    validations:
+      required: true
+  - type: textarea
+    id: about
+    attributes:
+      label: What do you like to run in the game?
+      description: And what you have made before, if you want to help with the code. Leave out anything private, because everyone can see this page.
+    validations:
+      required: true

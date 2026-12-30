@@ -24,7 +24,9 @@ class SplitRows
 		List<Split> splits = run.getSplits();
 		List<Step> steps = splits.stream().map(route::getStep).collect(Collectors.toList());
 		steps.addAll(remaining(run, route, comparison));
-		List<String> names = SplitNames.of(run instanceof CustomRun ? ((CustomRun) run).getStartKey() : null, steps);
+		String start = run instanceof CustomRun ? ((CustomRun) run).getStartKey() : null;
+		List<String> names = SplitNames.of(start, steps);
+		List<String> ends = SplitNames.getEnds(start, steps);
 		if (run instanceof CustomRun && chosenNames.size() == names.size())
 		{
 			List<String> chosen = ((CustomRun) run).arrangeSegments(chosenNames);
@@ -53,14 +55,14 @@ class SplitRows
 					color = SplitsPainter.GOLD;
 				}
 			}
-			rows.add(new SplitRow(steps.get(i), names.get(i), delta, color, describe(time, format), true, false));
+			rows.add(new SplitRow(steps.get(i), names.get(i), ends.get(i), delta, color, describe(time, format), true, false));
 		}
 
 		boolean current = run.getPhase() == Run.Phase.RUNNING;
 		for (int i = splits.size(); i < steps.size(); i++)
 		{
 			String time = describe(rows.size() < comparison.size() ? times.of(comparison, rows.size()) : null, format);
-			rows.add(new SplitRow(steps.get(i), names.get(i), "", Color.WHITE, time, false, current));
+			rows.add(new SplitRow(steps.get(i), names.get(i), ends.get(i), "", Color.WHITE, time, false, current));
 			current = false;
 		}
 		return rows;

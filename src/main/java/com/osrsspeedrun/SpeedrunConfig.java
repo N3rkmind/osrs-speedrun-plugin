@@ -43,11 +43,21 @@ public interface SpeedrunConfig extends Config
 		return SplitTimes.TOTAL;
 	}
 
+	@ConfigItem(
+		keyName = "ownLooks",
+		name = "Looks of speedruns",
+		description = "Show each speedrun in the look chosen for it. Turn this off to see all of them in the look of your settings."
+	)
+	default boolean ownLooks()
+	{
+		return true;
+	}
+
 	@Range(min = 2, max = Records.MAX_HISTORY)
 	@ConfigItem(
 		keyName = "historySize",
 		name = "Runs in history",
-		description = "How many of your last finished runs to show when you click a split in the side panel, and to use for the average."
+		description = "How many of your last finished runs to keep, and to use for the average. Older ones are erased after your next run, but never your personal best. Each speedrun can have its own number instead."
 	)
 	default int historySize()
 	{
@@ -85,13 +95,33 @@ public interface SpeedrunConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "finishAnimation",
-		name = "Finish animation",
-		description = "Celebrate the end of a run over the game, with more for a personal best. Turning it on shows an example."
+		keyName = "finishEffect",
+		name = "When a run ends",
+		description = "The animation over the game at the end of a run slower than your average. A change shows an example."
 	)
-	default boolean finishAnimation()
+	default FinishEffect finishEffect()
 	{
-		return true;
+		return FinishEffect.LIGHT;
+	}
+
+	@ConfigItem(
+		keyName = "betterEffect",
+		name = "Better than average",
+		description = "The animation over the game when a run is as fast as the average of your last runs, or faster. A change shows an example."
+	)
+	default FinishEffect betterEffect()
+	{
+		return FinishEffect.LIGHT;
+	}
+
+	@ConfigItem(
+		keyName = "bestEffect",
+		name = "On a personal best",
+		description = "The animation over the game when you beat your personal best. A change shows an example."
+	)
+	default FinishEffect bestEffect()
+	{
+		return FinishEffect.SPEED_LINES;
 	}
 
 	@Range(min = 1, max = 300)
@@ -108,7 +138,7 @@ public interface SpeedrunConfig extends Config
 
 	@ConfigSection(
 		name = "What the timer shows",
-		description = "Fine tuning of the look chosen in the side panel, for the timer over the game.",
+		description = "Fine tuning of the look chosen in the side panel, for the timer over the game. A speedrun with a look of its own keeps that.",
 		position = 5,
 		closedByDefault = true
 	)

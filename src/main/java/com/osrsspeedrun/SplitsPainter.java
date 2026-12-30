@@ -30,8 +30,11 @@ class SplitsPainter
 	private static final int PADDING = 8;
 	private static final int HEADER_HEIGHT = 24;
 	private static final int ROW_HEIGHT = 21;
+	private static final int GROUP_HEIGHT = 34;
 	private static final int FOOTER_HEIGHT = 44;
 	private static final int TIME_WIDTH = 54;
+	private static final int COUNT_WIDTH = 44;
+	private static final int INDENT = 10;
 
 	/**
 	 * Writes a warning under the timer.
@@ -56,7 +59,8 @@ class SplitsPainter
 			case TITLE:
 				return HEADER_HEIGHT;
 			case SPLITS:
-				return view.getRows().size() * ROW_HEIGHT;
+				return view.getGroups().isEmpty() ? view.getRows().size() * ROW_HEIGHT
+					: SplitGroup.aroundCurrent(view.getGroups(), view.getPhase()).stream().mapToInt(SplitsPainter::height).sum();
 			case TIMER:
 				return FOOTER_HEIGHT;
 			case PERSONAL_BEST:
@@ -67,6 +71,15 @@ class SplitsPainter
 			default:
 				return ROW_HEIGHT;
 		}
+	}
+
+	private static int height(SplitGroup group)
+	{
+		if (group.isRoom())
+		{
+			return ROW_HEIGHT * (group.isCurrent() ? 1 + group.getTo() - group.getFrom() : 1);
+		}
+		return group.isSingle() ? ROW_HEIGHT : GROUP_HEIGHT;
 	}
 
 	static void paint(Graphics2D graphics, SplitsView view, int width, Set<Section> sections)
@@ -102,10 +115,25 @@ class SplitsPainter
 			case SPLITS:
 				graphics.setFont(FontManager.getRunescapeFont());
 				int y = 0;
-				for (SplitRow row : view.getRows())
+				if (view.getGroups().isEmpty())
 				{
-					drawRow(graphics, row, y, width);
-					y += ROW_HEIGHT;
+					for (SplitRow row : view.getRows())
+					{
+						drawRow(graphics, row, 0, y, width);
+						y += ROW_HEIGHT;
+					}
+				}
+				for (SplitGroup group : SplitGroup.aroundCurrent(view.getGroups(), view.getPhase()))
+				{
+					if (group.isRoom())
+					{
+						drawRoom(graphics, view, group, y, width);
+					}
+					else
+					{
+						drawGroup(graphics, group, y, width);
+					}
+					y += height(group);
 				}
 				break;
 			case TIMER:
@@ -187,9 +215,49 @@ class SplitsPainter
 		drawTimeRight(graphics, value, width - PADDING, 16, color);
 	}
 
-	private static void drawRow(Graphics2D graphics, SplitRow row, int y, int width)
+	/** Draws a room like a split, with its own splits under it while the player is there. */
+	private static void drawRoom(Graphics2D graphics, SplitsView view, SplitGroup group, int y, int width)
 	{
-		if (row.isCurrent())
+		drawRow(graphics, group.getName(), group.getDelta(), group.getDeltaColor(), group.getTime(), group.isDone(), false, 0, y, width);
+		for (int i = group.getFrom(); group.isCurrent() && i < group.getTo(); i++)
+		{
+			drawRow(graphics, view.getRows().get(i), INDENT, y + (1 + i - group.getFrom()) * ROW_HEIGHT, width);
+		}
+	}
+
+	/** Draws a group like a split, with how much of it is done under its name. */
+	private static void drawGroup(Graphics2D graphics, SplitGroup group, int y, int width)
+	{
+		if (!group.isSingle() && group.isCurrent())
+		{
+			graphics.setColor(CURRENT_ROW);
+			graphics.fillRect(0, y + ROW_HEIGHT, width, GROUP_HEIGHT - ROW_HEIGHT);
+		}
+		drawRow(graphics, group.getName(), group.getDelta(), group.getDeltaColor(), group.getTime(), group.isDone(), group.isCurrent(), 0, y, width);
+		if (group.isSingle())
+		{
+			return;
+		}
+		graphics.setFont(FontManager.getRunescapeSmallFont());
+		drawLeft(graphics, group.getCount() + "/" + group.getSize(), PADDING, y + 29, DIMMED);
+		graphics.setFont(FontManager.getRunescapeFont());
+		int left = PADDING + COUNT_WIDTH;
+		int barWidth = width - PADDING - left;
+		graphics.setColor(SEPARATOR);
+		graphics.fillRect(left, y + 23, barWidth, 4);
+		graphics.setColor(group.isDone() ? DIMMED : AVERAGE);
+		graphics.fillRect(left, y + 23, barWidth * group.getCount() / group.getSize(), 4);
+	}
+
+	private static void drawRow(Graphics2D graphics, SplitRow row, int indent, int y, int width)
+	{
+		drawRow(graphics, row.getName(), row.getDelta(), row.getDeltaColor(), row.getTime(), row.isDone(), row.isCurrent(), indent, y, width);
+	}
+
+	private static void drawRow(Graphics2D graphics, String name, String delta, Color deltaColor, String time, boolean done, boolean current,
+		int indent, int y, int width)
+	{
+		if (current)
 		{
 			graphics.setColor(CURRENT_ROW);
 			graphics.fillRect(0, y, width, ROW_HEIGHT);
@@ -198,10 +266,10 @@ class SplitsPainter
 		graphics.drawLine(0, y, width - 1, y);
 
 		int baseline = y + 16;
-		int nameWidth = width - 3 * PADDING - TIME_WIDTH - timeWidth(graphics, row.getDelta());
-		drawLeft(graphics, fit(graphics, row.getName(), nameWidth), PADDING, baseline, Color.WHITE);
-		drawTimeRight(graphics, row.getDelta(), width - PADDING - TIME_WIDTH, baseline, row.getDeltaColor());
-		drawTimeRight(graphics, row.getTime(), width - PADDING, baseline, row.isDone() ? Color.WHITE : DIMMED);
+		int nameWidth = width - 3 * PADDING - indent - TIME_WIDTH - timeWidth(graphics, delta);
+		drawLeft(graphics, fit(graphics, name, nameWidth), PADDING + indent, baseline, Color.WHITE);
+		drawTimeRight(graphics, delta, width - PADDING - TIME_WIDTH, baseline, deltaColor);
+		drawTimeRight(graphics, time, width - PADDING, baseline, done ? Color.WHITE : DIMMED);
 	}
 
 	/**

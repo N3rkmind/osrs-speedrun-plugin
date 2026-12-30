@@ -171,6 +171,71 @@ public class EventsTest
 	}
 
 	@Test
+	public void countsEveryItemUsedWithoutAStop()
+	{
+		GameEvent plant = GameEvent.interaction("Use", "Logavano seed -> Tithe patch");
+		GameEvent water = GameEvent.interaction("Water", "Logavano seedling");
+		Interactions interactions = new Interactions();
+		int planted = 0;
+		int tick = 0;
+		// The animation of watering goes straight on into that of planting, so only the seed shows that it began.
+		for (int patch = 0; patch < 25; patch++)
+		{
+			interactions.click("patch" + patch, plant, tick);
+			interactions.spend();
+			planted += plant.equals(interactions.update(1, 0, 1, null, ++tick)) ? 1 : 0;
+			interactions.click("seedling" + patch, water, tick);
+			planted += plant.equals(interactions.update(2, 1, 1, null, ++tick)) ? 1 : 0;
+			planted += plant.equals(interactions.update(2, 0, 1, null, ++tick)) ? 1 : 0;
+		}
+		for (int i = 0; i < 5; i++)
+		{
+			planted += plant.equals(interactions.update(Interactions.NONE, 0, 1, null, ++tick)) ? 1 : 0;
+		}
+		assertEquals(25, planted);
+	}
+
+	@Test
+	public void forgetsAClickToWalkUnlessTheUseBeganAlready()
+	{
+		GameEvent water = GameEvent.interaction("Water", "Logavano plant");
+		Interactions interactions = new Interactions();
+		interactions.click("one", water, 1);
+		interactions.walk();
+		assertNull(interactions.update(1, 0, 1, null, 2));
+		assertNull(interactions.update(Interactions.NONE, 2, 3, null, 3));
+		for (int tick = 4; tick < 6; tick++)
+		{
+			assertNull(interactions.update(Interactions.NONE, 0, 3, null, tick));
+		}
+		assertEquals(water, interactions.update(Interactions.NONE, 0, 3, null, 6));
+
+		interactions.click("two", water, 20);
+		assertNull(interactions.update(Interactions.NONE, 0, 1, null, 21));
+		interactions.walk();
+		for (int tick = 22; tick < 40; tick++)
+		{
+			// What the player does later has nothing to do with it.
+			assertNull(interactions.update(tick == 25 ? 1 : Interactions.NONE, 0, 1, null, tick));
+		}
+	}
+
+	@Test
+	public void countsAnItemOnceWhenItLeavesAfterTheUseBegan()
+	{
+		GameEvent plant = GameEvent.interaction("Use", "Logavano seed -> Tithe patch");
+		Interactions interactions = new Interactions();
+		interactions.click("patch", plant, 1);
+		assertNull(interactions.update(1, 0, 1, null, 2));
+		interactions.spend();
+		assertNull(interactions.update(1, 0, 1, null, 3));
+		assertNull(interactions.update(Interactions.NONE, 0, 1, null, 4));
+		assertNull(interactions.update(Interactions.NONE, 0, 1, null, 5));
+		assertEquals(plant, interactions.update(Interactions.NONE, 0, 1, null, 6));
+		assertNull(interactions.update(Interactions.NONE, 0, 1, null, 7));
+	}
+
+	@Test
 	public void followsARealLapOfApeAtoll()
 	{
 		// When each obstacle was clicked, when it began and when it gave XP, in ticks.

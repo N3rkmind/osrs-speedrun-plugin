@@ -28,6 +28,8 @@ class GameEvent
 	private static final String ATTACK = "Attack ";
 	/** How the game writes what an item or a spell was used on. */
 	private static final String ON = " -> ";
+	/** Stands for any target in the key of a start. Saved with the speedruns, so it cannot change. */
+	private static final String ANY = " *";
 
 	Category category;
 	String name;
@@ -76,11 +78,12 @@ class GameEvent
 
 	/**
 	 * @param key the key of an event
-	 * @return whether this is that event, or the game's announcement of the room that using it leads to
+	 * @return whether this is that event, the other way to enter the same room, or the game's announcement of the room that
+	 * using it leads to
 	 */
 	boolean completes(String key)
 	{
-		if (key.equals(getKey()))
+		if (withoutQuick(key).equals(withoutQuick(getKey())))
 		{
 			return true;
 		}
@@ -90,6 +93,37 @@ class GameEvent
 		}
 		String room = name.substring(ChatEvents.CHALLENGE_STARTED.length());
 		return key.endsWith(" " + (room.equals("The Wardens") ? "Osmumten" : room));
+	}
+
+	/**
+	 * @return the key that stands for doing the same as in this event to anything, or null if this is no use of something
+	 */
+	@Nullable
+	String getAnyKey()
+	{
+		return category == Category.INTERACTION ? category + ":" + name.split(" ")[0] + ANY : null;
+	}
+
+	/**
+	 * @param key the key of an event, or what {@link #getAnyKey()} returned
+	 */
+	boolean isStart(String key)
+	{
+		return key.endsWith(ANY) ? key.equals(getAnyKey()) : completes(key);
+	}
+
+	/**
+	 * @return how to show the key of a start
+	 */
+	static String describeStart(String key)
+	{
+		GameEvent event = ofKey(key);
+		return event == null ? key : key.endsWith(ANY) ? event.name.replace(ANY, " anything") : event.getShortName();
+	}
+
+	private static String withoutQuick(String key)
+	{
+		return key.replace(Category.INTERACTION + ":Quick-Enter ", Category.INTERACTION + ":Enter ");
 	}
 
 	/**

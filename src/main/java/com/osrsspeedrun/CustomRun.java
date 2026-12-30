@@ -35,6 +35,11 @@ class CustomRun extends Run
 	private boolean announced;
 	/** Whether that announcement started the run, because the use that led to the room went unnoticed. */
 	private boolean useMissed;
+	/** Whether a boss just died, and the player has not entered the next room yet. */
+	private boolean leaving;
+	/** The use that started this run as it began, until it is over. */
+	@Nullable
+	private String begun;
 
 	/** Something that happened this many ticks after the start. */
 	@Value
@@ -63,8 +68,33 @@ class CustomRun extends Run
 		}
 	}
 
+	/**
+	 * Starts the run as soon as the player begins to use something, if the route has several starts. A use only counts once
+	 * it is over, which can be long after the player went on. Other routes keep to that, as their times were made with it.
+	 */
+	Event begin(GameEvent event)
+	{
+		if (!route.hasOtherStarts() || phase == Phase.RUNNING || rooms.findStart(event) < 0)
+		{
+			return Event.NONE;
+		}
+		begun = null;
+		Event result = update(event);
+		begun = event.getKey();
+		return result;
+	}
+
 	Event update(GameEvent event)
 	{
+		if (begun != null && isUse(event.getKey()))
+		{
+			boolean over = event.getKey().equals(begun);
+			begun = null;
+			if (over)
+			{
+				return Event.NONE;
+			}
+		}
 		Event result = advance(event);
 		if (phase != Phase.WAITING)
 		{
@@ -72,6 +102,14 @@ class CustomRun extends Run
 			onlyAttacks &= event.isAttack();
 		}
 		return result;
+	}
+
+	/**
+	 * @return whether the event that started this run also starts the other route
+	 */
+	boolean canGoOnAs(Route other)
+	{
+		return !past.isEmpty() && new CustomRun(other).update(past.get(0).getEvent()) == Event.STARTED;
 	}
 
 	/**
@@ -102,7 +140,19 @@ class CustomRun extends Run
 		String key = event.getKey();
 		if (phase == Phase.RUNNING)
 		{
-			List<Integer> found = findOrder(event, order, splits.size() + 1);
+			if (leaving && enter(event))
+			{
+				return Event.NONE;
+			}
+			int next = splits.size() + 1;
+			if (rooms.isBossFight(order, next) && SplitNames.isDeath(event, rooms.getKey(order.get(next - 1))))
+			{
+				// Which room comes next is only known once the player enters it.
+				splits.add(rooms.createSplit(order, next, ticks, false).asKill(ticks));
+				leaving = true;
+				return Event.SPLIT;
+			}
+			List<Integer> found = findOrder(event, order, next);
 			if (found != null)
 			{
 				order = found;
@@ -142,6 +192,11 @@ class CustomRun extends Run
 			{
 				return Event.NONE;
 			}
+			if (route.hasOtherStarts())
+			{
+				// What can start this run also happens during it, so it is no new attempt.
+				return Event.NONE;
+			}
 		}
 
 		int position = rooms.findStart(event);
@@ -149,7 +204,7 @@ class CustomRun extends Run
 		{
 			return Event.NONE;
 		}
-		boolean announcement = !key.equals(rooms.getKey(position));
+		boolean announcement = !key.equals(rooms.getKey(position)) && !isUse(key);
 		boolean again = phase == Phase.RUNNING && position == order.get(0);
 		if (again && announcement && !announced)
 		{
@@ -167,6 +222,28 @@ class CustomRun extends Run
 		announced = announcement;
 		useMissed = announcement;
 		return Event.STARTED;
+	}
+
+	/**
+	 * Notes which room the player enters after the death of a boss, if this event says so.
+	 *
+	 * @return whether that is all this event means
+	 */
+	private boolean enter(GameEvent event)
+	{
+		int place = splits.size();
+		List<Integer> found = findOrder(event, order, place);
+		if (found == null)
+		{
+			return false;
+		}
+		leaving = false;
+		order = found;
+		// If the entrance went unnoticed, this event is already the next split.
+		boolean entrance = event.completes(rooms.getKey(order.get(place)));
+		int death = splits.get(place - 1).getTicks();
+		splits.set(place - 1, rooms.createSplit(order, place, death, false).asKill(entrance ? ticks : death));
+		return entrance;
 	}
 
 	/**
@@ -276,7 +353,7 @@ class CustomRun extends Run
 		List<Step> missing = getMissing();
 		return event.getCategory() == GameEvent.Category.KILL_COUNT
 			&& key.equals(route.getFinishEvent())
-			&& !key.equals(route.getStartEvent())
+			&& rooms.findStart(event) < 0
 			&& missing.subList(0, missing.size() - 1).stream().noneMatch(step -> key.equals(step.getEvent()));
 	}
 
@@ -312,7 +389,10 @@ class CustomRun extends Run
 		List<String> keys = new ArrayList<>();
 		for (int place = 1; place < order.size(); place++)
 		{
-			keys.add(rooms.getSegmentKey(order, place));
+			// The deaths of the bosses left are expected to be noticed.
+			boolean kill = place <= splits.size() ? splits.get(place - 1).isKill() : rooms.isBossFight(order, place);
+			boolean afterKill = place > 1 && (place - 1 <= splits.size() ? splits.get(place - 2).isKill() : rooms.isBossFight(order, place - 1));
+			keys.add(rooms.getSegmentKey(order, place, kill, afterKill));
 		}
 		return keys;
 	}
@@ -336,6 +416,7 @@ class CustomRun extends Run
 		reset();
 		past.clear();
 		onlyAttacks = true;
+		leaving = false;
 		phase = Phase.RUNNING;
 	}
 }
