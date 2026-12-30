@@ -103,7 +103,7 @@ public class CustomRunTest
 	}
 
 	@Test
-	public void timesFromTheAnnouncementOfARoom()
+	public void timesFromTheEntranceOfARoom()
 	{
 		GameEvent path = GameEvent.interaction("Quick-Enter", "Path of Crondis");
 		GameEvent begin = GameEvent.interaction("Begin", "Osmumten");
@@ -112,9 +112,7 @@ public class CustomRunTest
 		CustomRun run = new CustomRun(Route.custom("id", "Toa", List.of(path, begin, count)));
 		assertEquals(Run.Event.STARTED, run.update(path));
 		ticks(run, 8);
-		assertEquals(Run.Event.STARTED, run.update(announced));
-		ticks(run, 8);
-		assertEquals(Run.Event.NONE, run.update(path));
+		assertEquals(Run.Event.NONE, run.update(announced));
 		assertEquals(Run.Event.NONE, run.update(ChatEvents.parse("Challenge started: Zebak.")));
 		ticks(run, 2);
 		assertEquals(Run.Event.SPLIT, run.update(ChatEvents.parse("Challenge started: The Wardens.")));
@@ -124,6 +122,17 @@ public class CustomRunTest
 		assertEquals(List.of(10, 15), times(run));
 		assertFalse(run.getSplits().get(0).isMissed());
 
+		assertEquals(Run.Event.STARTED, run.update(path));
+		assertEquals(Run.Event.NONE, run.update(announced));
+		// Entering again is a new attempt, also if only the announcement is noticed.
+		ticks(run, 20);
+		assertEquals(Run.Event.STARTED, run.update(announced));
+		assertEquals(Run.Event.NONE, run.update(path));
+		ticks(run, 20);
+		assertEquals(Run.Event.STARTED, run.update(announced));
+		run.reset();
+		run.update(path);
+		run.update(announced);
 		assertEquals(Run.Event.STARTED, run.update(path));
 	}
 

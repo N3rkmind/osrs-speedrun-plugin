@@ -70,12 +70,7 @@ class RouteDetails
 			return null;
 		}
 		List<Split> splits = new ArrayList<>();
-		// As in a run, the announcement of the first room counts rather than the use that led to it.
-		int start = events.subList(events.indexOf(kept.get(0)), events.indexOf(kept.get(1))).stream()
-			.filter(line -> line.getTick() != null && line.getEvent().completes(route.getStartEvent()))
-			.filter(line -> line == kept.get(0) || !line.getEvent().getKey().equals(route.getStartEvent()))
-			.mapToInt(RecordedEvent::getTick)
-			.max().orElse(kept.get(0).getTick());
+		int start = kept.get(0).getTick();
 		int last = 0;
 		for (int i = 1; i < kept.size(); i++)
 		{
