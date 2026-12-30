@@ -46,8 +46,12 @@ class CurvePainter
 		{
 			for (int i = 0; i < run.size(); i++)
 			{
-				fastest = Math.min(fastest, SplitRows.segment(run, i));
-				slowest = Math.max(slowest, SplitRows.segment(run, i));
+				Integer segment = SplitRows.segment(run, i);
+				if (segment != null)
+				{
+					fastest = Math.min(fastest, segment);
+					slowest = Math.max(slowest, segment);
+				}
 			}
 		}
 
@@ -63,30 +67,46 @@ class CurvePainter
 		Color ghostColor = new Color(name.getRed(), name.getGreen(), name.getBlue(), GHOST_ALPHA);
 		graphics.setColor(ghostColor);
 		int y = 0;
+		// The last split with a known time. Those that were missed are left out of the line.
+		int previous = -1;
 		for (int i = 0; i < ghost.size(); i++)
 		{
-			int previousY = y;
-			y = height(SplitRows.segment(ghost, i), fastest, slowest);
-			graphics.setStroke(new BasicStroke(1.5f));
-			if (i > 0)
+			Integer segment = SplitRows.segment(ghost, i);
+			if (segment == null)
 			{
-				graphics.drawLine(x[i - 1], previousY, x[i], y);
+				continue;
 			}
+			int previousY = y;
+			y = height(segment, fastest, slowest);
+			graphics.setStroke(new BasicStroke(1.5f));
+			if (previous >= 0)
+			{
+				graphics.drawLine(x[previous], previousY, x[i], y);
+			}
+			previous = i;
 			graphics.drawOval(x[i] - 3, y - 3, 6, 6);
 		}
 		int ghostEnd = y;
 
+		previous = -1;
 		for (int i = 0; i < splits.size(); i++)
 		{
+			Integer segment = SplitRows.segment(splits, i);
+			if (segment == null)
+			{
+				continue;
+			}
+			Integer other = i < ghost.size() ? SplitRows.segment(ghost, i) : null;
 			int previousY = y;
-			y = height(SplitRows.segment(splits, i), fastest, slowest);
-			boolean faster = i >= ghost.size() || SplitRows.segment(splits, i) <= SplitRows.segment(ghost, i);
+			y = height(segment, fastest, slowest);
+			boolean faster = other == null || segment <= other;
 			graphics.setColor(faster ? SplitsPainter.AHEAD : SplitsPainter.BEHIND);
 			graphics.setStroke(new BasicStroke(2));
-			if (i > 0)
+			if (previous >= 0)
 			{
-				graphics.drawLine(x[i - 1], previousY, x[i], y);
+				graphics.drawLine(x[previous], previousY, x[i], y);
 			}
+			previous = i;
 			graphics.fillOval(x[i] - 3, y - 3, 7, 7);
 		}
 		if (running)
@@ -101,10 +121,16 @@ class CurvePainter
 		for (int i = 0; i < splits.size() && i < ghost.size(); i++)
 		{
 			// Two dots can touch when the times are close, so the gap is also written.
-			int gap = SplitRows.segment(splits, i) - SplitRows.segment(ghost, i);
+			Integer segment = SplitRows.segment(splits, i);
+			Integer other = SplitRows.segment(ghost, i);
+			if (segment == null || other == null)
+			{
+				continue;
+			}
+			int gap = segment - other;
 			String label = view.getFormat().delta(gap);
 			int left = Math.max(2, x[i] - graphics.getFontMetrics().stringWidth(label) / 2);
-			int top = height(Math.min(SplitRows.segment(splits, i), SplitRows.segment(ghost, i)), fastest, slowest);
+			int top = height(Math.min(segment, other), fastest, slowest);
 			SplitsPainter.drawLeft(graphics, label, left, top - 6, gap <= 0 ? SplitsPainter.AHEAD : SplitsPainter.BEHIND);
 		}
 

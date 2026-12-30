@@ -32,7 +32,7 @@ class RoutePictures
 	}
 
 	@Nullable
-	private static HiscoreSkill find(String event)
+	static HiscoreSkill find(String event)
 	{
 		String text = event.toLowerCase(Locale.ROOT);
 		if (Stream.of("eclipse moon", "blue moon", "blood moon", "moons of peril").anyMatch(text::contains))

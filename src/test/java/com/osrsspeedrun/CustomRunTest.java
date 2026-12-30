@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import com.google.gson.Gson;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.Test;
 
@@ -67,6 +68,140 @@ public class CustomRunTest
 		assertEquals(Run.Event.FINISHED, run.update(kill));
 		assertEquals(List.of(30), times(run));
 		assertFalse(run.startNextLap());
+	}
+
+	private static GameEvent warden(String name)
+	{
+		return new GameEvent(GameEvent.Category.START, name + " Warden fight started");
+	}
+
+	@Test
+	public void takesTheWardensInEitherOrder()
+	{
+		GameEvent door = GameEvent.interaction("Enter", "Tomb");
+		GameEvent count = new GameEvent(GameEvent.Category.KILL_COUNT, "Tombs of Amascut KC");
+		Route route = Route.custom("id", "Toa", List.of(door, warden("Elidinis'"), warden("Tumeken's"), count));
+		for (List<String> order : List.of(List.of("Elidinis'", "Tumeken's"), List.of("Tumeken's", "Elidinis'")))
+		{
+			CustomRun run = new CustomRun(route);
+			run.update(door);
+			ticks(run, 10);
+			assertEquals(Run.Event.SPLIT, run.update(warden(order.get(0))));
+			ticks(run, 10);
+			assertEquals(Run.Event.NONE, run.update(warden(order.get(0))));
+			assertEquals(Run.Event.SPLIT, run.update(warden(order.get(1))));
+			ticks(run, 10);
+			assertEquals(Run.Event.FINISHED, run.update(count));
+			assertEquals(List.of(10, 20, 30), times(run));
+
+			Records records = new Records();
+			records.addRun(run.getSplits());
+			assertTrue(records.isValid(route));
+			assertTrue(records.hasPersonalBest(route));
+			assertEquals(3, SplitRows.build(run, route, records.getPersonalBest(), Set.of(), TimeFormat.TIME, SplitTimes.TOTAL).size());
+		}
+	}
+
+	@Test
+	public void timesFromTheEntranceOfARoom()
+	{
+		GameEvent path = GameEvent.interaction("Quick-Enter", "Path of Crondis");
+		GameEvent begin = GameEvent.interaction("Begin", "Osmumten");
+		GameEvent count = new GameEvent(GameEvent.Category.KILL_COUNT, "Tombs of Amascut KC");
+		GameEvent announced = ChatEvents.parse("Challenge started: Path of Crondis.");
+		CustomRun run = new CustomRun(Route.custom("id", "Toa", List.of(path, begin, count)));
+		assertEquals(Run.Event.STARTED, run.update(path));
+		ticks(run, 8);
+		assertEquals(Run.Event.NONE, run.update(announced));
+		assertEquals(Run.Event.NONE, run.update(ChatEvents.parse("Challenge started: Zebak.")));
+		ticks(run, 2);
+		assertEquals(Run.Event.SPLIT, run.update(ChatEvents.parse("Challenge started: The Wardens.")));
+		assertEquals(Run.Event.NONE, run.update(begin));
+		ticks(run, 5);
+		assertEquals(Run.Event.FINISHED, run.update(count));
+		assertEquals(List.of(10, 15), times(run));
+		assertFalse(run.getSplits().get(0).isMissed());
+
+		assertEquals(Run.Event.STARTED, run.update(path));
+		assertEquals(Run.Event.NONE, run.update(announced));
+		// Entering again is a new attempt, also if only the announcement is noticed.
+		ticks(run, 20);
+		assertEquals(Run.Event.STARTED, run.update(announced));
+		assertEquals(Run.Event.NONE, run.update(path));
+		ticks(run, 20);
+		assertEquals(Run.Event.STARTED, run.update(announced));
+		run.reset();
+		run.update(path);
+		run.update(announced);
+		assertEquals(Run.Event.STARTED, run.update(path));
+	}
+
+	@Test
+	public void goesOnAfterAUseThatWentUnnoticed()
+	{
+		GameEvent door = GameEvent.interaction("Enter", "Tomb");
+		GameEvent begin = GameEvent.interaction("Begin", "Osmumten");
+		GameEvent count = new GameEvent(GameEvent.Category.KILL_COUNT, "Tombs of Amascut KC");
+		Route route = Route.custom("id", "Toa", List.of(door, START, begin, warden("Elidinis'"), warden("Tumeken's"), count));
+		CustomRun run = new CustomRun(route);
+		run.update(door);
+		ticks(run, 10);
+		// A boss is not skipped for what comes after it.
+		assertEquals(Run.Event.NONE, run.update(warden("Tumeken's")));
+		run.update(START);
+		ticks(run, 20);
+		assertEquals(Run.Event.SPLIT, run.update(warden("Tumeken's")));
+		ticks(run, 10);
+		assertEquals(Run.Event.NONE, run.update(begin));
+		run.update(warden("Elidinis'"));
+		ticks(run, 10);
+		assertEquals(Run.Event.FINISHED, run.update(count));
+		assertEquals(List.of(10, 30, 30, 40, 50), times(run));
+		assertTrue(run.getSplits().get(1).isMissed());
+
+		Records records = new Records();
+		for (int i = 0; i < 5; i++)
+		{
+			// Only those after a known split have a time of their own.
+			assertEquals(i == 0 || i > 2, records.addSegment(run.getSplits(), i, run.getSegmentKeys().get(i)));
+		}
+		assertTrue(records.addRun(run.getSplits()));
+		Records loaded = new Gson().fromJson(new Gson().toJson(records), Records.class);
+		assertTrue(loaded.isValid(route));
+		assertTrue(loaded.hasPersonalBest(route));
+		assertEquals(records.getPersonalBest(), loaded.getPersonalBest());
+		assertTrue(loaded.getComparison(ComparisonSource.AVERAGE, 5, run.getRooms()).get(1).isMissed());
+		for (SplitTimes times : SplitTimes.values())
+		{
+			List<SplitRow> rows = SplitRows.build(run, route, loaded.getPersonalBest(), Set.of(), TimeFormat.TICKS, times);
+			assertEquals("-", rows.get(1).getTime());
+			assertEquals("", rows.get(1).getDelta());
+			assertEquals(times == SplitTimes.TOTAL ? "30" : "-", rows.get(2).getTime());
+		}
+		assertEquals(4, DeltaGraph.build(run, loaded.getPersonalBest(), Set.of()).getPoints().size());
+		loaded.removeLastRun(run.getRooms());
+		assertFalse(loaded.hasPersonalBest(route));
+	}
+
+	@Test
+	public void stopsWithoutATimeWhenAStepWasMissed()
+	{
+		GameEvent other = new GameEvent(GameEvent.Category.START, "Akkha fight started");
+		GameEvent count = new GameEvent(GameEvent.Category.KILL_COUNT, "Hespori KC");
+		CustomRun run = new CustomRun(Route.custom("id", "Two", List.of(START, other, count)));
+		run.update(START);
+		ticks(run, 10);
+		assertEquals(Run.Event.INCOMPLETE, run.update(count));
+		assertEquals(Run.Phase.FINISHED, run.getPhase());
+		assertEquals("Akkha fight started", run.getMissing().get(0).getName());
+		ticks(run, 10);
+		assertEquals(10, run.getTicks());
+		assertEquals(Run.Event.STARTED, run.update(START));
+
+		// The same count is also a split on the way, so its turn may still come.
+		run = new CustomRun(Route.custom("id", "Twice", List.of(START, other, count, count)));
+		run.update(START);
+		assertEquals(Run.Event.NONE, run.update(count));
 	}
 
 	@Test

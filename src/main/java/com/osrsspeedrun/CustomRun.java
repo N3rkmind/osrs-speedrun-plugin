@@ -1,18 +1,55 @@
 package com.osrsspeedrun;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.regex.Pattern;
+import javax.annotation.Nullable;
+import lombok.Getter;
+import lombok.Value;
+
 /**
  * Follows one run of a custom route. Its steps must happen in order, and any other event is ignored.
+ * Only the paths of the Tombs of Amascut and its two Wardens can come in another order.
  * If a lap starts at the end of another, the end of one is also the start of the next.
  */
 class CustomRun extends Run
 {
+	private static final Pattern WARDENS = Pattern.compile("(?:Elidinis'|Tumeken's) Warden");
+
 	private final Route route;
 	private final boolean lap;
+	@Getter
+	private final Rooms rooms;
+	/** The order in which the events are expected, starting with the one that starts the run. See {@link Rooms}. */
+	@Getter
+	private List<Integer> order;
+	/** Everything that happened since the start, also what is no split. */
+	@Getter
+	private final List<Past> past = new ArrayList<>();
+	/** Whether the player only attacked since the start. */
+	private boolean onlyAttacks;
+	/** Whether the game announced the room this run started in. */
+	private boolean announced;
+	/** Whether that announcement started the run, because the use that led to the room went unnoticed. */
+	private boolean useMissed;
+
+	/** Something that happened this many ticks after the start. */
+	@Value
+	static class Past
+	{
+		int ticks;
+		GameEvent event;
+	}
 
 	CustomRun(Route route)
 	{
 		this.route = route;
 		lap = route.isLap();
+		rooms = new Rooms(route);
+		order = rooms.getUsualOrder();
 	}
 
 	/**
@@ -28,13 +65,53 @@ class CustomRun extends Run
 
 	Event update(GameEvent event)
 	{
+		Event result = advance(event);
+		if (phase != Phase.WAITING)
+		{
+			past.add(new Past(ticks, event));
+			onlyAttacks &= event.isAttack();
+		}
+		return result;
+	}
+
+	/**
+	 * Goes through what happened in a run of another route with the same start, as if it had been one of this route.
+	 *
+	 * @param onEvent called with what each event does in this run
+	 */
+	void replay(List<Past> events, int until, Consumer<Event> onEvent)
+	{
+		for (Past each : events)
+		{
+			advanceTo(each.getTicks());
+			onEvent.accept(update(each.getEvent()));
+		}
+		advanceTo(until);
+	}
+
+	private void advanceTo(int until)
+	{
+		while (phase == Phase.RUNNING && ticks < until)
+		{
+			tick();
+		}
+	}
+
+	private Event advance(GameEvent event)
+	{
 		String key = event.getKey();
 		if (phase == Phase.RUNNING)
 		{
-			Step next = route.getSteps().get(splits.size());
-			if (key.equals(next.getEvent()))
+			List<Integer> found = findOrder(event, order, splits.size() + 1);
+			if (found != null)
 			{
-				splits.add(new Split(next.getId(), ticks));
+				order = found;
+				// What was expected before this went unnoticed.
+				while (!event.completes(rooms.getKey(order.get(splits.size() + 1))))
+				{
+					splits.add(rooms.createSplit(order, splits.size() + 1, ticks, true));
+				}
+				splits.add(rooms.createSplit(order, splits.size() + 1, ticks, false));
 				if (splits.size() < route.getSteps().size())
 				{
 					return Event.SPLIT;
@@ -44,8 +121,13 @@ class CustomRun extends Run
 			}
 			if (!lap)
 			{
-				// Before the first split, the same start again means a new attempt.
-				if (!splits.isEmpty())
+				if (isOver(event))
+				{
+					phase = Phase.FINISHED;
+					return Event.INCOMPLETE;
+				}
+				// Before the first split, the same start again means a new attempt. More attacks are still the same fight.
+				if (!splits.isEmpty() || onlyAttacks && event.isAttack())
 				{
 					return Event.NONE;
 				}
@@ -62,12 +144,132 @@ class CustomRun extends Run
 			}
 		}
 
-		if (!key.equals(route.getStartEvent()))
+		int position = rooms.findStart(event);
+		if (position < 0)
 		{
 			return Event.NONE;
 		}
+		boolean announcement = !key.equals(rooms.getKey(position));
+		boolean again = phase == Phase.RUNNING && position == order.get(0);
+		if (again && announcement && !announced)
+		{
+			// The use that led here already started the run, as the player entered.
+			announced = true;
+			return Event.NONE;
+		}
+		if (again && !announcement && useMissed)
+		{
+			// Only noticed after the announcement it led to.
+			return Event.NONE;
+		}
 		start();
+		order = rooms.startWith(order, position);
+		announced = announcement;
+		useMissed = announcement;
 		return Event.STARTED;
+	}
+
+	/**
+	 * Expects the paths that are left in the order of the run this one is compared with.
+	 */
+	void expect(List<Split> comparison)
+	{
+		List<Integer> usual = rooms.isFlexible() ? rooms.getOrder(comparison) : null;
+		if (usual != null && splits.isEmpty())
+		{
+			order = phase == Phase.WAITING ? usual : rooms.startWith(usual, order.get(0));
+		}
+	}
+
+	/**
+	 * @return the steps that did not happen yet, in the order they are expected
+	 */
+	List<Step> getMissing()
+	{
+		List<Step> missing = new ArrayList<>();
+		for (int place = splits.size() + 1; place < order.size(); place++)
+		{
+			missing.add(rooms.getStep(order, place));
+		}
+		return missing;
+	}
+
+	/**
+	 * Finds an order in which this event is what comes next, or comes after uses that went unnoticed.
+	 *
+	 * @param place the first place in the order that is still open
+	 * @return the order, or null if it is not the turn of this event
+	 */
+	@Nullable
+	private List<Integer> findOrder(GameEvent event, List<Integer> order, int place)
+	{
+		if (place >= order.size())
+		{
+			return null;
+		}
+		List<List<Integer>> orders = new ArrayList<>();
+		orders.add(order);
+		if (rooms.isEntrance(order.get(place)))
+		{
+			for (int from = place + 1; from < order.size(); from++)
+			{
+				if (rooms.isEntrance(order.get(from)))
+				{
+					orders.add(rooms.move(order, from, place));
+				}
+			}
+		}
+		for (List<Integer> each : orders)
+		{
+			String expected = rooms.getKey(each.get(place));
+			if (event.completes(expected))
+			{
+				return each;
+			}
+			if (place + 1 < each.size() && event.getKey().equals(rooms.getKey(each.get(place + 1))) && isEitherOrder(expected, event.getKey()))
+			{
+				List<Integer> swapped = new ArrayList<>(each);
+				Collections.swap(swapped, place, place + 1);
+				return swapped;
+			}
+		}
+		if (lap || isUse(event.getKey()))
+		{
+			return null;
+		}
+		// The use of something can go unnoticed. What the game announces after it shows that the run went on.
+		return orders.stream()
+			.filter(each -> isUse(rooms.getKey(each.get(place))))
+			.map(each -> findOrder(event, each, place + 1))
+			.filter(Objects::nonNull)
+			.findFirst()
+			.orElse(null);
+	}
+
+	private static boolean isUse(String key)
+	{
+		return key.startsWith(GameEvent.Category.INTERACTION + ":");
+	}
+
+	/**
+	 * The raid decides which of its two Wardens comes first, so the player cannot keep to one order.
+	 */
+	private static boolean isEitherOrder(String one, String other)
+	{
+		return !one.equals(other) && WARDENS.matcher(one).replaceAll("Warden").equals(WARDENS.matcher(other).replaceAll("Warden"));
+	}
+
+	/**
+	 * @return whether the game counts the activity as done, although a step before the last one is missing
+	 */
+	private boolean isOver(GameEvent event)
+	{
+		String key = event.getKey();
+		List<Step> missing = getMissing();
+		return event.getCategory() == GameEvent.Category.KILL_COUNT
+			&& key.equals(route.getFinishEvent())
+			&& !key.equals(route.getStartEvent())
+			&& missing.subList(0, missing.size() - 1).stream().noneMatch(step -> key.equals(step.getEvent()));
 	}
 
 	private boolean isChained()
@@ -94,9 +296,24 @@ class CustomRun extends Run
 		return lap;
 	}
 
+	/**
+	 * @return the keys of the records of all segments, in the order of this run
+	 */
+	List<String> getSegmentKeys()
+	{
+		List<String> keys = new ArrayList<>();
+		for (int place = 1; place < order.size(); place++)
+		{
+			keys.add(rooms.getSegmentKey(order, place));
+		}
+		return keys;
+	}
+
 	private void start()
 	{
 		reset();
+		past.clear();
+		onlyAttacks = true;
 		phase = Phase.RUNNING;
 	}
 }

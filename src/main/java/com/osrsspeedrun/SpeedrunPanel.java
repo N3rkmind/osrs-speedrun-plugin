@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import javax.annotation.Nullable;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -46,6 +47,12 @@ class SpeedrunPanel extends PluginPanel
 		/** Starts the making of a new route from nothing, or ends it. */
 		void setRecording(boolean on);
 
+		/** Opens the list the selected route was made with. */
+		void edit();
+
+		/** Stops adding what the player does to the recording, or goes on with it. */
+		void setRecordingPaused(boolean paused);
+
 		/** The events that happened before, outside of the Moons of Peril. */
 		List<GameEvent> getSeenEvents();
 
@@ -55,8 +62,14 @@ class SpeedrunPanel extends PluginPanel
 		/** Takes the last event of the recording back. */
 		void undoRecording();
 
-		/** Saves a new route made of these events, the first of which starts the timer. */
-		void save(String name, List<GameEvent> events, RouteOptions options);
+		/** Saves the recording as a route made of the lines that are kept, the first of which starts the timer. */
+		void save(String name, List<RecordedEvent> lines, RouteOptions options);
+
+		/** Changes the raid mode of the selected route, or lets it be any if it is null. */
+		void setMode(@Nullable RaidMode mode);
+
+		/** Finds the game's icon for an event. It is passed on later, or never if there is none. */
+		void loadIcon(RecordedEvent line, Consumer<BufferedImage> onLoaded);
 
 		/** Changes the options of the selected route. */
 		void setOptions(RouteOptions options);
@@ -79,6 +92,10 @@ class SpeedrunPanel extends PluginPanel
 	private final JLabel status = new JLabel();
 	private final PageHeader timerHeader = new PageHeader("", this::openHome);
 	private final OptionsPanel options;
+	private final JComboBox<RaidMode> mode = OptionsPanel.createChoice(RaidMode.values());
+	private final JPanel modeRow = OptionsPanel.createRow("Raid mode", mode);
+	private boolean showingMode;
+	private final JButton edit = Stone.button("Edit events", this::edit);
 	private final JButton toggleOptions = Stone.button("Options", this::toggleOptions);
 	private final JButton reset = Stone.redButton("Stop run", this::stopOrReset);
 	private final JButton delete = Stone.button("Delete this speedrun", this::confirmDelete);
@@ -97,7 +114,7 @@ class SpeedrunPanel extends PluginPanel
 		getScrollPane().getViewport().getView().setBackground(Stone.BACKGROUND);
 
 		home = new HomePage(controller, () -> open(settings), () -> open(timer));
-		recordingPanel = new RecordingPanel(controller);
+		recordingPanel = new RecordingPanel(controller, controller::loadIcon);
 		options = new OptionsPanel(controller::setOptions);
 		looks = new LookChooser(controller::choose);
 		buildTimer();
@@ -118,8 +135,19 @@ class SpeedrunPanel extends PluginPanel
 		JPanel removal = new JPanel(new DynamicGridLayout(0, 1, 0, 8));
 		removal.setOpaque(false);
 		options.setVisible(false);
+		modeRow.setVisible(false);
+		mode.setToolTipText("Speedruns with the same start are told apart by it. Default is any mode.");
+		mode.addActionListener(e ->
+		{
+			if (!showingMode)
+			{
+				controller.setMode((RaidMode) mode.getSelectedItem());
+			}
+		});
 		removal.add(toggleOptions);
 		removal.add(options);
+		removal.add(modeRow);
+		removal.add(edit);
 		removal.add(removeLast);
 		removal.add(delete);
 		footer.add(removal, BorderLayout.SOUTH);
@@ -174,6 +202,11 @@ class SpeedrunPanel extends PluginPanel
 		{
 			openHome();
 		}
+	}
+
+	private void edit()
+	{
+		controller.edit();
 	}
 
 	private void toggleOptions()
@@ -241,16 +274,28 @@ class SpeedrunPanel extends PluginPanel
 		reset.setVisible(current.getPhase() != Run.Phase.WAITING);
 		removeLast.setVisible(!current.getHistory().isEmpty() && (current.getPhase() != Run.Phase.RUNNING || current.getRoute().isLap()));
 		delete.setVisible(current.getRoute().isCustom());
+		edit.setVisible(current.getRoute().isCustom() && current.getPhase() != Run.Phase.RUNNING);
+		modeRow.setVisible(options.isVisible() && current.getFixedMode() == null && RaidMode.isRaid(current.getRoute()));
+		if (current.getMode() != mode.getSelectedItem())
+		{
+			showingMode = true;
+			mode.setSelectedItem(current.getMode());
+			showingMode = false;
+		}
 	}
 
 	private void choosePage(SplitsView current)
 	{
-		List<GameEvent> recording = current.getRecording();
+		Recording.View recording = current.getRecording();
 		if (recording != null)
 		{
 			if (page != recordingPanel)
 			{
 				recordingPanel.clear();
+				if (recording.getEdited() != null)
+				{
+					recordingPanel.edit(recording.getEdited(), current.getOptions());
+				}
 				open(recordingPanel);
 			}
 			recordingPanel.show(recording);
@@ -278,11 +323,11 @@ class SpeedrunPanel extends PluginPanel
 		switch (view.getPhase())
 		{
 			case RUNNING:
-				return "Run in progress";
+				return view.getWarning() == null ? "Run in progress" : view.getWarning();
 			case FINISHED:
 				return "Finished. Same start to go again";
 			default:
-				return "Starts at: " + view.getRoute().getStartName();
+				return "Starts at: " + (new Rooms(view.getRoute()).getStarts().size() > 1 ? "The path you enter first" : view.getRoute().getStartName()) + (view.getMode() == null ? "" : " (" + view.getMode() + ")");
 		}
 	}
 }

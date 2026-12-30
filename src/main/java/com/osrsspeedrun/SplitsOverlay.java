@@ -37,6 +37,11 @@ class SplitsOverlay extends Overlay
 			Set<Section> sections = getSections(view);
 			SplitsPainter.paint(graphics, view, WIDTH, sections);
 			height = SplitsPainter.height(view, sections);
+			if (view.getWarning() != null)
+			{
+				SplitsPainter.paintWarning(graphics, view.getWarning(), height, WIDTH);
+				height += SplitsPainter.WARNING_HEIGHT;
+			}
 
 			Finish finish = plugin.getFinish();
 			if (finish != null)
@@ -49,7 +54,7 @@ class SplitsOverlay extends Overlay
 					FinishPainter.paintCountdown(graphics, finish, left, height, WIDTH);
 					height += FinishPainter.COUNTDOWN_HEIGHT;
 				}
-				if (config.finishAnimation())
+				if (config.finishAnimation() && finish.isCounted())
 				{
 					FinishPainter.paintEffects(graphics, finish, WIDTH, height);
 				}
@@ -71,6 +76,10 @@ class SplitsOverlay extends Overlay
 	{
 		Set<Section> sections = EnumSet.noneOf(Section.class);
 		sections.addAll(view.getLook().getSections());
+		if (view.isStartShared())
+		{
+			sections.add(Section.TITLE);
+		}
 		if (!view.getGraph().isAvailable())
 		{
 			sections.remove(Section.GRAPH);

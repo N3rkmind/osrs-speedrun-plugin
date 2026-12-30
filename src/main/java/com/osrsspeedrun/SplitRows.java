@@ -13,7 +13,7 @@ class SplitRows
 {
 	/**
 	 * Lists the finished steps in the order of this run, then the others in the order of the comparison.
-	 * The Moons can be fought in any order, so times are compared by position: first Moon with first Moon, and so on.
+	 * Times are compared by position, so the rooms of the comparison must already be in that order.
 	 */
 	static List<SplitRow> build(Run run, Route route, List<Split> comparison, Set<String> goldSplits, TimeFormat format, SplitTimes times)
 	{
@@ -24,9 +24,11 @@ class SplitRows
 			Split split = splits.get(i);
 			String delta = "";
 			Color color = Color.WHITE;
-			if (i < comparison.size())
+			Integer time = times.of(splits, i);
+			Integer other = i < comparison.size() ? times.of(comparison, i) : null;
+			if (time != null && other != null)
 			{
-				int difference = times.of(splits, i) - times.of(comparison, i);
+				int difference = time - other;
 				delta = format.delta(difference);
 				color = difference <= 0 ? SplitsPainter.AHEAD : SplitsPainter.BEHIND;
 				if (goldSplits.contains(split.getStep()))
@@ -34,17 +36,22 @@ class SplitRows
 					color = SplitsPainter.GOLD;
 				}
 			}
-			rows.add(new SplitRow(route.getStep(split.getStep()), delta, color, format.ticks(times.of(splits, i)), true, false));
+			rows.add(new SplitRow(route.getStep(split), delta, color, describe(time, format), true, false));
 		}
 
 		boolean current = run.getPhase() == Run.Phase.RUNNING;
 		for (Step step : remaining(run, route, comparison))
 		{
-			String time = rows.size() < comparison.size() ? format.ticks(times.of(comparison, rows.size())) : "-";
+			String time = describe(rows.size() < comparison.size() ? times.of(comparison, rows.size()) : null, format);
 			rows.add(new SplitRow(step, "", Color.WHITE, time, false, current));
 			current = false;
 		}
 		return rows;
+	}
+
+	private static String describe(@Nullable Integer ticks, TimeFormat format)
+	{
+		return ticks == null ? "-" : format.ticks(ticks);
 	}
 
 	/**
@@ -52,6 +59,10 @@ class SplitRows
 	 */
 	static List<Step> remaining(Run run, Route route, List<Split> comparison)
 	{
+		if (run instanceof CustomRun)
+		{
+			return ((CustomRun) run).getMissing();
+		}
 		Set<Step> remaining = new LinkedHashSet<>();
 		comparison.forEach(split -> remaining.add(route.getStep(split.getStep())));
 		remaining.addAll(route.getSteps());
@@ -70,7 +81,9 @@ class SplitRows
 		{
 			return null;
 		}
-		return segment(run.getSplits(), last) - segment(comparison, last);
+		Integer time = segment(run.getSplits(), last);
+		Integer other = segment(comparison, last);
+		return time == null || other == null ? null : Integer.valueOf(time - other);
 	}
 
 	/**
@@ -83,8 +96,16 @@ class SplitRows
 		return run.getPhase() == Run.Phase.RUNNING && position < comparison.size() ? segment(comparison, position) : null;
 	}
 
-	static int segment(List<Split> splits, int position)
+	/**
+	 * How long the split at this position took on its own, or null if it or the one before was missed.
+	 */
+	@Nullable
+	static Integer segment(List<Split> splits, int position)
 	{
+		if (splits.get(position).isMissed() || position > 0 && splits.get(position - 1).isMissed())
+		{
+			return null;
+		}
 		return splits.get(position).getTicks() - (position == 0 ? 0 : splits.get(position - 1).getTicks());
 	}
 }
