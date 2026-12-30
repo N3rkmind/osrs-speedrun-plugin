@@ -78,7 +78,7 @@ class Rooms
 	}
 
 	/**
-	 * @return the keys of the events that can start the route
+	 * @return the keys of the events that can start the route, or nothing if it is no custom one
 	 */
 	List<String> getStarts()
 	{
@@ -87,6 +87,10 @@ class Rooms
 
 	private List<Integer> startPositions()
 	{
+		if (keys.isEmpty())
+		{
+			return List.of();
+		}
 		return isEntrance(0) ? entrances : List.of(0);
 	}
 
