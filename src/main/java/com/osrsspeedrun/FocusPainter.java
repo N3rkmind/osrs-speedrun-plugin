@@ -101,7 +101,24 @@ class FocusPainter
 			SplitsPainter.drawRight(graphics, delta, right, baseline, time <= best ? SplitsPainter.AHEAD : BEHIND);
 			right -= graphics.getFontMetrics().stringWidth(delta) + 8;
 		}
-		SplitsPainter.drawLeft(graphics, SplitsPainter.fit(graphics, row.getStep().getName(), right - PADDING), PADDING, baseline, Color.WHITE);
+		String name = getShortName(row.getStep());
+		if (graphics.getFontMetrics().stringWidth(name) > right - PADDING)
+		{
+			graphics.setFont(FontManager.getRunescapeSmallFont());
+		}
+		SplitsPainter.drawLeft(graphics, SplitsPainter.fit(graphics, name, right - PADDING), PADDING, baseline, Color.WHITE);
+		graphics.setFont(FontManager.getRunescapeFont());
+	}
+
+	/**
+	 * Shortens the wording of the game, so that the name fits next to its times. It still says that a fight only starts.
+	 */
+	static String getShortName(Step step)
+	{
+		return step.getName()
+			.replaceFirst("^((?:\\d+\\. )?)Quick-Enter ", "$1")
+			.replaceFirst("(Tumeken|Elidinis)'s? Warden", "$1")
+			.replaceFirst(" fight started$", " start");
 	}
 
 	/**
@@ -126,7 +143,7 @@ class FocusPainter
 		int positionWidth = graphics.getFontMetrics().stringWidth(position);
 		SplitsPainter.drawRight(graphics, position, width - PADDING, 21, Stone.DIMMED);
 		graphics.setFont(FontManager.getRunescapeBoldFont());
-		SplitsPainter.drawLeft(graphics, SplitsPainter.fit(graphics, row.getStep().getName(), width - 3 * PADDING - positionWidth), PADDING, 21, Color.WHITE);
+		SplitsPainter.drawLeft(graphics, SplitsPainter.fit(graphics, getShortName(row.getStep()), width - 3 * PADDING - positionWidth), PADDING, 21, Color.WHITE);
 
 		TimeFormat format = view.getFormat();
 		Integer best = history.getPersonalBest();
