@@ -1,7 +1,12 @@
 package com.osrsspeedrun;
 
 import static org.junit.Assert.assertEquals;
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import java.util.List;
+import java.util.stream.IntStream;
+import net.runelite.client.ui.FontManager;
 import org.junit.Test;
 
 public class FocusPainterTest
@@ -34,5 +39,17 @@ public class FocusPainterTest
 		List<Split> fast = List.of(new Split("BLUE", 90).asMissed(), new Split("CHEST", 200));
 		assertEquals(new SplitHistory(List.of(250, 200), 200), SplitHistory.ofRuns(List.of(slow, fast), fast));
 		assertEquals(new SplitHistory(List.of(), null), SplitHistory.ofRuns(List.of(), List.of()));
+	}
+
+	@Test
+	public void keepsTheWidthOfARunningTime()
+	{
+		Graphics2D graphics = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
+		for (Font font : List.of(FontManager.getRunescapeFont(), FontManager.getRunescapeSmallFont(), FontManager.getRunescapeBoldFont().deriveFont(48f)))
+		{
+			graphics.setFont(font);
+			assertEquals(1, IntStream.range(0, 1000).map(ticks -> SplitsPainter.timeWidth(graphics, TimeFormat.TIME.ticks(ticks))).distinct().count());
+		}
+		graphics.dispose();
 	}
 }
