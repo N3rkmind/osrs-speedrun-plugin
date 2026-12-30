@@ -19,25 +19,48 @@ class Split
 	@Nullable
 	Boolean missed;
 
+	/**
+	 * Whether this is the event that usually starts the route, in a run that another one started. The step is that of the
+	 * event that did. Null in any other split.
+	 */
+	@Nullable
+	Boolean start;
+
 	Split(String step, int ticks)
 	{
-		this(step, ticks, null);
+		this(step, ticks, null, null);
 	}
 
-	private Split(String step, int ticks, @Nullable Boolean missed)
+	private Split(String step, int ticks, @Nullable Boolean missed, @Nullable Boolean start)
 	{
 		this.step = step;
 		this.ticks = ticks;
 		this.missed = missed;
+		this.start = start;
 	}
 
-	static Split missed(String step, int ticks)
+	static Split start(String step, int ticks)
 	{
-		return new Split(step, ticks, true);
+		return new Split(step, ticks, null, true);
+	}
+
+	Split asMissed()
+	{
+		return new Split(step, ticks, true, start);
+	}
+
+	Split withTicks(int ticks)
+	{
+		return new Split(step, ticks, null, start);
 	}
 
 	boolean isMissed()
 	{
 		return Boolean.TRUE.equals(missed);
+	}
+
+	boolean isStart()
+	{
+		return Boolean.TRUE.equals(start);
 	}
 }

@@ -2,6 +2,7 @@ package com.osrsspeedrun;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.regex.Matcher;
@@ -113,6 +114,23 @@ class Route
 	Step getStep(String stepId)
 	{
 		return steps.stream().filter(step -> step.getId().equals(stepId)).findFirst().orElse(null);
+	}
+
+	/**
+	 * @return the step of a split, or null if this route has none. The usual start of the route is one if it came later.
+	 */
+	@Nullable
+	Step getStep(Split split)
+	{
+		return split.isStart() ? new Step(split.getStep(), startName, startEvent) : getStep(split.getStep());
+	}
+
+	/**
+	 * @return whether the same event can start both routes
+	 */
+	boolean sharesStart(Route other)
+	{
+		return isCustom() && other.isCustom() && !Collections.disjoint(new Rooms(this).getStarts(), new Rooms(other).getStarts());
 	}
 
 	/**
