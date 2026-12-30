@@ -13,7 +13,7 @@ class SplitRows
 {
 	/**
 	 * Lists the finished steps in the order of this run, then the others in the order of the comparison.
-	 * The Moons can be fought in any order, so times are compared by position: first Moon with first Moon, and so on.
+	 * Times are compared by position, so the rooms of the comparison must already be in that order.
 	 */
 	static List<SplitRow> build(Run run, Route route, List<Split> comparison, Set<String> goldSplits, TimeFormat format, SplitTimes times)
 	{
