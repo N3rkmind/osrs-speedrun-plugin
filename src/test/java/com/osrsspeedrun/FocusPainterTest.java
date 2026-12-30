@@ -31,7 +31,7 @@ public class FocusPainterTest
 	public void showsTheTotalOfEachRun()
 	{
 		List<Split> slow = List.of(new Split("BLUE", 100), new Split("CHEST", 250));
-		List<Split> fast = List.of(Split.missed("BLUE", 90), new Split("CHEST", 200));
+		List<Split> fast = List.of(new Split("BLUE", 90).asMissed(), new Split("CHEST", 200));
 		assertEquals(new SplitHistory(List.of(250, 200), 200), SplitHistory.ofRuns(List.of(slow, fast), fast));
 		assertEquals(new SplitHistory(List.of(), null), SplitHistory.ofRuns(List.of(), List.of()));
 	}
