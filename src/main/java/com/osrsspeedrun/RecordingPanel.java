@@ -45,6 +45,7 @@ class RecordingPanel extends JPanel
 	private final JButton pause = Stone.redButton("Stop recording", this::togglePaused);
 	private final JPanel choices = new JPanel(new BorderLayout(0, 8));
 	private final JPanel fixRow = new JPanel(new GridLayout(1, 0, 6, 0));
+	private final JPanel nameRow = new JPanel(new BorderLayout(8, 0));
 	private final JTextField name = new JTextField();
 	private final JPanel list = new JPanel(new DynamicGridLayout(0, 1, 0, 2));
 	private final JButton add = Stone.button("+ Add an event", this::openMenu);
@@ -144,7 +145,11 @@ class RecordingPanel extends JPanel
 
 		JPanel header = new JPanel(new BorderLayout(0, 8));
 		header.setOpaque(false);
-		header.add(title, BorderLayout.NORTH);
+		JPanel heading = new JPanel(new BorderLayout(0, 8));
+		heading.setOpaque(false);
+		heading.add(title, BorderLayout.NORTH);
+		heading.add(nameRow, BorderLayout.SOUTH);
+		header.add(heading, BorderLayout.NORTH);
 		header.add(explanation, BorderLayout.CENTER);
 		header.add(pause, BorderLayout.SOUTH);
 		add(header, BorderLayout.NORTH);
@@ -172,8 +177,8 @@ class RecordingPanel extends JPanel
 		name.setBackground(Stone.GROOVE);
 		name.setForeground(Color.WHITE);
 		name.setCaretColor(Color.WHITE);
-		JPanel nameRow = new JPanel(new BorderLayout(8, 0));
 		nameRow.setOpaque(false);
+		nameRow.setVisible(false);
 		nameRow.add(nameLabel, BorderLayout.WEST);
 		nameRow.add(name, BorderLayout.CENTER);
 
@@ -181,7 +186,7 @@ class RecordingPanel extends JPanel
 		choices.setVisible(false);
 		JPanel details = new JPanel(new BorderLayout(0, 8));
 		details.setOpaque(false);
-		details.add(nameRow, BorderLayout.NORTH);
+		details.add(OptionsPanel.createHeading(), BorderLayout.NORTH);
 		details.add(options, BorderLayout.CENTER);
 		choices.add(details, BorderLayout.NORTH);
 		choices.add(missing, BorderLayout.CENTER);
@@ -264,7 +269,7 @@ class RecordingPanel extends JPanel
 		rows.clear();
 		list.removeAll();
 		pause.setVisible(true);
-		fixRow.add(restart);
+		fixRow.setVisible(true);
 	}
 
 	/**
@@ -278,7 +283,8 @@ class RecordingPanel extends JPanel
 		before = RouteDetails.keys(route.getEvents());
 		// The run is over, so what the player does now has no place in it.
 		pause.setVisible(false);
-		fixRow.remove(restart);
+		// Its events are saved already. Unticking one is how to leave it out.
+		fixRow.setVisible(false);
 	}
 
 	/**
@@ -351,6 +357,7 @@ class RecordingPanel extends JPanel
 			explanation.setText(text);
 			explanation.setForeground(recording.isFull() && !paused ? SplitsPainter.BEHIND : Stone.DIMMED);
 			pause.setText(paused ? "Record more" : "Stop recording");
+			nameRow.setVisible(paused);
 			choices.setVisible(paused);
 			revalidate();
 		}
