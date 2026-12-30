@@ -5,6 +5,7 @@ import java.awt.Color;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.util.Set;
+import java.util.stream.IntStream;
 import javax.annotation.Nullable;
 import lombok.experimental.UtilityClass;
 import net.runelite.client.ui.FontManager;
@@ -111,7 +112,7 @@ class SplitsPainter
 				graphics.setColor(SEPARATOR);
 				graphics.drawLine(0, 0, width - 1, 0);
 				graphics.setFont(FontManager.getRunescapeBoldFont().deriveFont(32f));
-				drawRight(graphics, format.elapsed(view), width - PADDING, 33, view.getTimerColor());
+				drawTimeRight(graphics, format.elapsed(view), width - PADDING, 33, view.getTimerColor());
 				if (sections.contains(Section.PERSONAL_BEST))
 				{
 					graphics.setFont(FontManager.getRunescapeSmallFont());
@@ -165,11 +166,11 @@ class SplitsPainter
 		String target = comparison == null ? "" : " / " + view.getFormat().ticks(comparison);
 		boolean late = comparison != null && view.getTicks() - view.getSplitStart() > comparison;
 		graphics.setFont(FontManager.getRunescapeFont());
-		int targetWidth = graphics.getFontMetrics().stringWidth(target);
+		int targetWidth = timeWidth(graphics, target);
 		String time = view.getFormat().elapsedSplit(view);
-		int nameWidth = width - 3 * PADDING - targetWidth - graphics.getFontMetrics().stringWidth(time);
-		drawDetail(graphics, fit(graphics, current.getStep().getName(), nameWidth), target, DIMMED, width);
-		drawRight(graphics, time, width - PADDING - targetWidth, 16, late ? BEHIND : Color.WHITE);
+		int nameWidth = width - 3 * PADDING - targetWidth - timeWidth(graphics, time);
+		drawDetail(graphics, fit(graphics, current.getName(), nameWidth), target, DIMMED, width);
+		drawTimeRight(graphics, time, width - PADDING - targetWidth, 16, late ? BEHIND : Color.WHITE);
 	}
 
 	private static void drawTime(Graphics2D graphics, String name, @Nullable Integer ticks, TimeFormat format, int width)
@@ -183,7 +184,7 @@ class SplitsPainter
 		graphics.setColor(SEPARATOR);
 		graphics.drawLine(0, 0, width - 1, 0);
 		drawLeft(graphics, name, PADDING, 16, DIMMED);
-		drawRight(graphics, value, width - PADDING, 16, color);
+		drawTimeRight(graphics, value, width - PADDING, 16, color);
 	}
 
 	private static void drawRow(Graphics2D graphics, SplitRow row, int y, int width)
@@ -197,10 +198,10 @@ class SplitsPainter
 		graphics.drawLine(0, y, width - 1, y);
 
 		int baseline = y + 16;
-		int nameWidth = width - 3 * PADDING - TIME_WIDTH - graphics.getFontMetrics().stringWidth(row.getDelta());
-		drawLeft(graphics, fit(graphics, row.getStep().getName(), nameWidth), PADDING, baseline, Color.WHITE);
-		drawRight(graphics, row.getDelta(), width - PADDING - TIME_WIDTH, baseline, row.getDeltaColor());
-		drawRight(graphics, row.getTime(), width - PADDING, baseline, row.isDone() ? Color.WHITE : DIMMED);
+		int nameWidth = width - 3 * PADDING - TIME_WIDTH - timeWidth(graphics, row.getDelta());
+		drawLeft(graphics, fit(graphics, row.getName(), nameWidth), PADDING, baseline, Color.WHITE);
+		drawTimeRight(graphics, row.getDelta(), width - PADDING - TIME_WIDTH, baseline, row.getDeltaColor());
+		drawTimeRight(graphics, row.getTime(), width - PADDING, baseline, row.isDone() ? Color.WHITE : DIMMED);
 	}
 
 	/**
@@ -231,6 +232,53 @@ class SplitsPainter
 	static void drawRight(Graphics2D graphics, String text, int right, int baseline, Color color)
 	{
 		drawLeft(graphics, text, right - graphics.getFontMetrics().stringWidth(text), baseline, color);
+	}
+
+	static void drawTimeRight(Graphics2D graphics, String text, int right, int baseline, Color color)
+	{
+		drawTimeLeft(graphics, text, right - timeWidth(graphics, text), baseline, color);
+	}
+
+	static void drawTimeLeft(Graphics2D graphics, String text, int x, int baseline, Color color)
+	{
+		drawTime(graphics, text, x + 1, baseline + 1, Color.BLACK);
+		drawTime(graphics, text, x, baseline, color);
+	}
+
+	/**
+	 * Writes a text in which all digits are equally wide, so that a running time does not move, nor what is around it.
+	 */
+	static void drawTime(Graphics2D graphics, String text, int x, int baseline, Color color)
+	{
+		FontMetrics metrics = graphics.getFontMetrics();
+		int digitWidth = digitWidth(metrics);
+		graphics.setColor(color);
+		int left = x;
+		for (int i = 0; i < text.length(); i++)
+		{
+			char letter = text.charAt(i);
+			int width = metrics.charWidth(letter);
+			int space = isDigit(letter) ? digitWidth - width : 0;
+			graphics.drawString(String.valueOf(letter), left + space / 2, baseline);
+			left += width + space;
+		}
+	}
+
+	static int timeWidth(Graphics2D graphics, String text)
+	{
+		FontMetrics metrics = graphics.getFontMetrics();
+		int digitWidth = digitWidth(metrics);
+		return text.chars().map(letter -> isDigit((char) letter) ? digitWidth : metrics.charWidth(letter)).sum();
+	}
+
+	private static int digitWidth(FontMetrics metrics)
+	{
+		return IntStream.rangeClosed('0', '9').map(metrics::charWidth).max().orElse(0);
+	}
+
+	private static boolean isDigit(char letter)
+	{
+		return letter >= '0' && letter <= '9';
 	}
 
 	static void drawLeft(Graphics2D graphics, String text, int x, int baseline, Color color)

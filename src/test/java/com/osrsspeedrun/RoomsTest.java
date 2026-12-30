@@ -7,6 +7,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import com.google.gson.Gson;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -87,14 +88,29 @@ public class RoomsTest
 	}
 
 	@Test
+	public void keepsTheChosenNameOfASplitInAnyOrder()
+	{
+		// In the usual order, the fights are the splits after the puzzles.
+		List<String> chosen = new ArrayList<>(Collections.nCopies(11, null));
+		chosen.set(USUAL.indexOf("Scabaras") * 2 + 1, "Bug");
+		chosen.set(10, "Last phase");
+		List<String> names = SplitRows.build(play(OTHER), RAID, List.of(), Set.of(), TimeFormat.TICKS, SplitTimes.TOTAL, chosen)
+			.stream().map(SplitRow::getName).collect(Collectors.toList());
+		assertEquals(List.of("Scabaras puzzle", "Bug", "Apmeken puzzle", "Ba-Ba fight", "Crondis puzzle", "Zebak fight", "Het puzzle",
+			"Akkha fight", "Wardens phase 1", "Wardens phase 2", "Last phase"), names);
+	}
+
+	@Test
 	public void timesThePathsInAnyOrder()
 	{
 		CustomRun run = play(OTHER);
 		assertEquals(1115, run.getTicks());
-		List<SplitRow> rows = SplitRows.build(run, RAID, List.of(), Set.of(), TimeFormat.TICKS, SplitTimes.TOTAL);
+		List<SplitRow> rows = SplitRows.build(run, RAID, List.of(), Set.of(), TimeFormat.TICKS, SplitTimes.TOTAL, List.of());
 		assertEquals(List.of("Kephri fight started", "Quick-Enter Path of Apmeken", "Ba-Ba fight started", "Quick-Enter Path of Crondis",
 			"Zebak fight started", "Quick-Enter Path of Het", "Akkha fight started", "Begin Osmumten", "Tumeken's Warden fight started",
 			"Elidinis' Warden fight started", "Tombs of Amascut KC"), rows.stream().map(row -> row.getStep().getName()).collect(Collectors.toList()));
+		assertEquals(List.of("Scabaras puzzle", "Kephri fight", "Apmeken puzzle", "Ba-Ba fight", "Crondis puzzle", "Zebak fight", "Het puzzle",
+			"Akkha fight", "Wardens phase 1", "Wardens phase 2", "Wardens phase 3"), rows.stream().map(SplitRow::getName).collect(Collectors.toList()));
 
 		// The published version of the plugin only knows the steps of the route.
 		assertEquals(RAID.getSteps().size(), run.getSplits().stream().map(Split::getStep).distinct().count());

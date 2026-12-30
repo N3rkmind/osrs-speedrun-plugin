@@ -2,7 +2,6 @@ package com.osrsspeedrun;
 
 import java.awt.Color;
 import java.awt.GradientPaint;
-import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -19,6 +18,8 @@ class FocusPainter
 	static final int HERO_HEIGHT = 138;
 	static final int TOTAL_HEIGHT = 66;
 
+	private static final int ROW_HEIGHT = 23;
+	private static final int LIST_BORDER = 2;
 	private static final int PADDING = 10;
 	private static final int BAR_TOP = 98;
 	private static final int BAR_HEIGHT = 12;
@@ -34,48 +35,92 @@ class FocusPainter
 		return ACCENTS[Math.max(0, route.getSteps().indexOf(step)) % ACCENTS.length];
 	}
 
-	static void paintChip(Graphics g, SplitsView view, SplitRow row, Color accent, boolean selected, int width, int height)
+	/**
+	 * Draws the splits as a list, one on each line: its name, how it compares with the personal best, and how long it took.
+	 * A split that was not reached shows the time to beat.
+	 */
+	static void paintList(Graphics2D graphics, SplitsView view, @Nullable SplitRow selected, int width)
 	{
-		Graphics2D graphics = (Graphics2D) g;
-		Stone.paintCard(graphics, 0, 0, width, height);
+		List<SplitRow> rows = view.getRows();
+		Stone.paintCard(graphics, 0, 0, width, listHeight(rows.size()));
+		graphics.setFont(FontManager.getRunescapeFont());
+		int timeWidth = rows.stream().mapToInt(row -> SplitsPainter.timeWidth(graphics, getTime(view, row))).max().orElse(0);
+		for (int i = 0; i < rows.size(); i++)
+		{
+			paintRow(graphics, view, rows.get(i), LIST_BORDER + i * ROW_HEIGHT, i > 0, rows.get(i) == selected, timeWidth, width);
+		}
+	}
+
+	static int listHeight(int rows)
+	{
+		return rows * ROW_HEIGHT + 2 * LIST_BORDER;
+	}
+
+	/**
+	 * Finds which line of the list is at this height, or -1 if none is.
+	 */
+	static int rowAt(int y, int rows)
+	{
+		int index = Math.floorDiv(y - LIST_BORDER, ROW_HEIGHT);
+		return index < rows ? Math.max(-1, index) : -1;
+	}
+
+	private static void paintRow(Graphics2D graphics, SplitsView view, SplitRow row, int y, boolean separated, boolean selected, int timeWidth, int width)
+	{
+		int inner = width - 2 * LIST_BORDER;
 		if (row.isCurrent())
 		{
 			graphics.setColor(Stone.CURRENT);
-			graphics.fillRect(2, 2, width - 4, height - 4);
+			graphics.fillRect(LIST_BORDER, y, inner, ROW_HEIGHT);
 		}
-		graphics.setColor(accent);
-		graphics.fillRect(2, 2, width - 4, 2);
+		if (separated)
+		{
+			graphics.setColor(SplitsPainter.SEPARATOR);
+			graphics.drawLine(LIST_BORDER, y, LIST_BORDER + inner - 1, y);
+		}
+		graphics.setColor(getAccent(view.getRoute(), row.getStep()));
+		graphics.fillRect(LIST_BORDER, y + 1, 3, ROW_HEIGHT - 1);
 		if (selected)
 		{
 			graphics.setColor(Stone.ORANGE);
-			graphics.drawRect(0, 0, width - 1, height - 1);
-			graphics.drawRect(1, 1, width - 3, height - 3);
+			graphics.drawRect(0, y - 1, width - 1, ROW_HEIGHT + 1);
+			graphics.drawRect(1, y, width - 3, ROW_HEIGHT - 1);
 		}
 
-		graphics.setFont(FontManager.getRunescapeSmallFont());
-		drawCentered(graphics, SplitsPainter.fit(graphics, getShortName(row.getStep()), width - 6), 19, width, Color.WHITE);
+		int baseline = y + 17;
+		int right = width - PADDING;
+		Integer time = SplitHistory.timeOf(row.getStep(), view.getSplits());
+		Color color = row.isCurrent() ? Stone.YELLOW : time != null ? Color.WHITE : Stone.DIMMED;
+		SplitsPainter.drawTimeRight(graphics, getTime(view, row), right, baseline, color);
+		right -= timeWidth + 8;
 
 		Integer best = SplitHistory.timeOf(row.getStep(), view.getPersonalBestSplits());
-		Integer time = SplitHistory.timeOf(row.getStep(), view.getSplits());
-		if (row.isCurrent())
+		if (time != null && best != null)
 		{
-			drawCentered(graphics, "now", 35, width, Stone.YELLOW);
+			String delta = view.getFormat().delta(time - best);
+			SplitsPainter.drawTimeRight(graphics, delta, right, baseline, time <= best ? SplitsPainter.AHEAD : BEHIND);
+			right -= SplitsPainter.timeWidth(graphics, delta) + 8;
 		}
-		else if (time != null && best != null)
+		String name = row.getName();
+		if (graphics.getFontMetrics().stringWidth(name) > right - PADDING)
 		{
-			drawCentered(graphics, view.getFormat().delta(time - best), 35, width, time <= best ? SplitsPainter.AHEAD : BEHIND);
+			graphics.setFont(FontManager.getRunescapeSmallFont());
 		}
-		else
-		{
-			Integer known = time == null && !row.isDone() ? best : time;
-			drawCentered(graphics, known == null ? "-" : view.getFormat().ticks(known), 35, width, Stone.DIMMED);
-		}
-		graphics.dispose();
+		SplitsPainter.drawLeft(graphics, SplitsPainter.fit(graphics, name, right - PADDING), PADDING, baseline, Color.WHITE);
+		graphics.setFont(FontManager.getRunescapeFont());
 	}
 
-	private static String getShortName(Step step)
+	/**
+	 * How long the split took on its own, or takes so far. Before it is reached, how long it took in the personal best.
+	 */
+	private static String getTime(SplitsView view, SplitRow row)
 	{
-		return step.getName().replaceFirst("^(\\w+) Moon$", "$1").replaceFirst("^Lunar Chest$", "Chest");
+		if (row.isCurrent())
+		{
+			return view.getFormat().elapsedSplit(view);
+		}
+		Integer time = SplitHistory.timeOf(row.getStep(), row.isDone() ? view.getSplits() : view.getPersonalBestSplits());
+		return time == null ? "-" : view.getFormat().ticks(time);
 	}
 
 	static void paintHero(Graphics2D graphics, SplitsView view, SplitRow row, SplitHistory history, int width)
@@ -87,7 +132,7 @@ class FocusPainter
 		int positionWidth = graphics.getFontMetrics().stringWidth(position);
 		SplitsPainter.drawRight(graphics, position, width - PADDING, 21, Stone.DIMMED);
 		graphics.setFont(FontManager.getRunescapeBoldFont());
-		SplitsPainter.drawLeft(graphics, SplitsPainter.fit(graphics, row.getStep().getName(), width - 3 * PADDING - positionWidth), PADDING, 21, Color.WHITE);
+		SplitsPainter.drawLeft(graphics, SplitsPainter.fit(graphics, row.getName(), width - 3 * PADDING - positionWidth), PADDING, 21, Color.WHITE);
 
 		TimeFormat format = view.getFormat();
 		Integer best = history.getPersonalBest();
@@ -169,15 +214,16 @@ class FocusPainter
 		Stone.paintCard(graphics, 0, 0, width, TOTAL_HEIGHT);
 		TimeFormat format = view.getFormat();
 		graphics.setFont(FontManager.getRunescapeBoldFont());
-		String total = format.elapsed(view);
-		int totalWidth = graphics.getFontMetrics().stringWidth(total);
-		SplitsPainter.drawRight(graphics, total, width - PADDING, 20, Color.WHITE);
+		boolean waiting = view.getPhase() == Run.Phase.WAITING;
+		String total = waiting ? view.getPersonalBest() : format.elapsed(view);
+		int totalWidth = SplitsPainter.timeWidth(graphics, total);
+		SplitsPainter.drawTimeRight(graphics, total, width - PADDING, 20, waiting ? SplitsPainter.GOLD : Color.WHITE);
 		graphics.setFont(FontManager.getRunescapeFont());
-		SplitsPainter.drawLeft(graphics, "Total", PADDING, 20, Color.WHITE);
-		if (view.getPhase() != Run.Phase.WAITING && view.getGraph().isAvailable())
+		SplitsPainter.drawLeft(graphics, waiting ? "Personal best" : "Total", PADDING, 20, Color.WHITE);
+		if (!waiting && view.getGraph().isAvailable())
 		{
 			int delta = view.getGraph().getLatestDelta();
-			SplitsPainter.drawRight(graphics, format.delta(delta), width - PADDING - totalWidth - 8, 20, delta <= 0 ? SplitsPainter.AHEAD : BEHIND);
+			SplitsPainter.drawTimeRight(graphics, format.delta(delta), width - PADDING - totalWidth - 8, 20, delta <= 0 ? SplitsPainter.AHEAD : BEHIND);
 		}
 		drawTime(graphics, "Best possible", view.getBestPossibleTime(), format, 38, width);
 		drawTime(graphics, "Sum of best", view.getSumOfBest(), format, 55, width);
@@ -186,20 +232,18 @@ class FocusPainter
 	private static void drawTime(Graphics2D graphics, String name, @Nullable Integer ticks, TimeFormat format, int baseline, int width)
 	{
 		SplitsPainter.drawLeft(graphics, name, PADDING, baseline, Stone.DIMMED);
-		SplitsPainter.drawRight(graphics, ticks == null ? "-" : format.ticks(ticks), width - PADDING, baseline, Stone.DIMMED);
+		SplitsPainter.drawTimeRight(graphics, ticks == null ? "-" : format.ticks(ticks), width - PADDING, baseline, Stone.DIMMED);
 	}
 
 	private static void drawLarge(Graphics2D graphics, String text, int baseline, int width, Color color)
 	{
-		int left = (width - graphics.getFontMetrics().stringWidth(text)) / 2;
-		graphics.setColor(Color.BLACK);
-		graphics.drawString(text, left + 3, baseline + 3);
-		graphics.setColor(color);
-		graphics.drawString(text, left, baseline);
+		int left = (width - SplitsPainter.timeWidth(graphics, text)) / 2;
+		SplitsPainter.drawTime(graphics, text, left + 3, baseline + 3, Color.BLACK);
+		SplitsPainter.drawTime(graphics, text, left, baseline, color);
 	}
 
 	private static void drawCentered(Graphics2D graphics, String text, int baseline, int width, Color color)
 	{
-		SplitsPainter.drawLeft(graphics, text, (width - graphics.getFontMetrics().stringWidth(text)) / 2, baseline, color);
+		SplitsPainter.drawTimeLeft(graphics, text, (width - SplitsPainter.timeWidth(graphics, text)) / 2, baseline, color);
 	}
 }

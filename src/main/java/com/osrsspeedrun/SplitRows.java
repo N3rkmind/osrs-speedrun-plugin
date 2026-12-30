@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 import lombok.experimental.UtilityClass;
 
@@ -14,11 +15,27 @@ class SplitRows
 	/**
 	 * Lists the finished steps in the order of this run, then the others in the order of the comparison.
 	 * Times are compared by position, so the rooms of the comparison must already be in that order.
+	 *
+	 * @param chosenNames what the player calls each split of a custom route in its usual order, see {@link RouteDetails#getSplitNames}
 	 */
-	static List<SplitRow> build(Run run, Route route, List<Split> comparison, Set<String> goldSplits, TimeFormat format, SplitTimes times)
+	static List<SplitRow> build(Run run, Route route, List<Split> comparison, Set<String> goldSplits, TimeFormat format, SplitTimes times, List<String> chosenNames)
 	{
 		List<SplitRow> rows = new ArrayList<>();
 		List<Split> splits = run.getSplits();
+		List<Step> steps = splits.stream().map(route::getStep).collect(Collectors.toList());
+		steps.addAll(remaining(run, route, comparison));
+		List<String> names = SplitNames.of(run instanceof CustomRun ? ((CustomRun) run).getStartKey() : null, steps);
+		if (run instanceof CustomRun && chosenNames.size() == names.size())
+		{
+			List<String> chosen = ((CustomRun) run).arrangeSegments(chosenNames);
+			for (int i = 0; i < names.size(); i++)
+			{
+				if (chosen.get(i) != null)
+				{
+					names.set(i, chosen.get(i));
+				}
+			}
+		}
 		for (int i = 0; i < splits.size(); i++)
 		{
 			Split split = splits.get(i);
@@ -36,14 +53,14 @@ class SplitRows
 					color = SplitsPainter.GOLD;
 				}
 			}
-			rows.add(new SplitRow(route.getStep(split), delta, color, describe(time, format), true, false));
+			rows.add(new SplitRow(steps.get(i), names.get(i), delta, color, describe(time, format), true, false));
 		}
 
 		boolean current = run.getPhase() == Run.Phase.RUNNING;
-		for (Step step : remaining(run, route, comparison))
+		for (int i = splits.size(); i < steps.size(); i++)
 		{
 			String time = describe(rows.size() < comparison.size() ? times.of(comparison, rows.size()) : null, format);
-			rows.add(new SplitRow(step, "", Color.WHITE, time, false, current));
+			rows.add(new SplitRow(steps.get(i), names.get(i), "", Color.WHITE, time, false, current));
 			current = false;
 		}
 		return rows;

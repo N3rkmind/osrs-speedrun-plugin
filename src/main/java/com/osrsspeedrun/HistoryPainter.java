@@ -7,11 +7,13 @@ import java.awt.Graphics2D;
 import java.awt.Polygon;
 import java.awt.RenderingHints;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.experimental.UtilityClass;
 import net.runelite.client.ui.FontManager;
 
 /**
- * Draws how long one step took in the last runs. Higher is better.
+ * Draws how long one step, or the whole run, took in the last runs. Higher is better.
  */
 @UtilityClass
 class HistoryPainter
@@ -29,15 +31,33 @@ class HistoryPainter
 
 	// With more runs than this, only the best and the latest times fit.
 	private static final int MAX_LABELS = 5;
+	private static final int LABEL_GAP = 4;
 
-	static void paint(Graphics2D graphics, SplitHistory history, TimeFormat format, int width)
+	/**
+	 * Draws the times of the complete runs, with their average since no other part of the page has it.
+	 */
+	static void paintRuns(Graphics2D graphics, SplitHistory history, TimeFormat format, int width)
+	{
+		paint(graphics, history, "Finish a run to see your times here", format, width);
+		if (history.getTimes().size() > 1)
+		{
+			SplitsPainter.drawRight(graphics, "Average " + format.ticks(history.getAverage()), width - 10, 21, SplitsPainter.AVERAGE);
+		}
+	}
+
+	static void paintSplit(Graphics2D graphics, SplitHistory history, TimeFormat format, int width)
+	{
+		paint(graphics, history, "Finish a run to see this split here", format, width);
+	}
+
+	private static void paint(Graphics2D graphics, SplitHistory history, String empty, TimeFormat format, int width)
 	{
 		Stone.paintCard(graphics, 0, 0, width, HEIGHT);
 		List<Integer> times = history.getTimes();
 		graphics.setFont(FontManager.getRunescapeSmallFont());
 		if (times.isEmpty())
 		{
-			SplitsPainter.drawLeft(graphics, "Finish a run to see this split here", 10, 21, Stone.DIMMED);
+			SplitsPainter.drawLeft(graphics, empty, 10, 21, Stone.DIMMED);
 			return;
 		}
 		SplitsPainter.drawLeft(graphics, times.size() == 1 ? "Last run" : "Last " + times.size() + " runs", 10, 21, Color.WHITE);
@@ -74,17 +94,33 @@ class HistoryPainter
 		}
 		lines.dispose();
 
+		// The times of long runs only fit next to each other without their tenths, and those of very long ones not even then.
+		boolean shortened = !fits(graphics, times.stream().map(format::ticks), width);
+		boolean all = x.length <= MAX_LABELS && fits(graphics, times.stream().map(time -> withoutTenths(format.ticks(time))), width);
 		for (int i = 0; i < x.length; i++)
 		{
 			boolean best = times.get(i) == history.getBest();
-			if (x.length <= MAX_LABELS || i == x.length - 1 || best && i < x.length - 2)
+			if (all || i == x.length - 1 || best && i < x.length - 2)
 			{
-				String label = format.ticks(times.get(i));
+				String label = all && shortened ? withoutTenths(format.ticks(times.get(i))) : format.ticks(times.get(i));
 				int labelWidth = graphics.getFontMetrics().stringWidth(label);
 				int left = Math.max(5, Math.min(width - 5 - labelWidth, x[i] - labelWidth / 2));
 				SplitsPainter.drawLeft(graphics, label, left, LABELS, best ? SplitsPainter.GOLD : Stone.DIMMED);
 			}
 		}
+	}
+
+	private static boolean fits(Graphics2D graphics, Stream<String> labels, int width)
+	{
+		List<String> list = labels.collect(Collectors.toList());
+		int widest = list.stream().mapToInt(label -> graphics.getFontMetrics().stringWidth(label)).max().orElse(0);
+		return list.size() < 2 || widest + LABEL_GAP <= (width - 2 * SIDE) / (list.size() - 1);
+	}
+
+	private static String withoutTenths(String time)
+	{
+		int point = time.indexOf('.');
+		return point < 0 ? time : time.substring(0, point);
 	}
 
 	private static void paintArea(Graphics2D graphics, int[] x, int[] y)

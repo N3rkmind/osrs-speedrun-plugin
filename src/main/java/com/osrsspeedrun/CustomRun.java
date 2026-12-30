@@ -182,6 +182,14 @@ class CustomRun extends Run
 	}
 
 	/**
+	 * @return the key of the event that started this run, or is expected to
+	 */
+	String getStartKey()
+	{
+		return rooms.getKey(order.get(0));
+	}
+
+	/**
 	 * @return the steps that did not happen yet, in the order they are expected
 	 */
 	List<Step> getMissing()
@@ -307,6 +315,20 @@ class CustomRun extends Run
 			keys.add(rooms.getSegmentKey(order, place));
 		}
 		return keys;
+	}
+
+	/**
+	 * @param usual something about each split, in the usual order of the route
+	 * @return the same in the order of this run
+	 */
+	<T> List<T> arrangeSegments(List<T> usual)
+	{
+		List<T> arranged = new ArrayList<>();
+		for (int place = 1; place < order.size(); place++)
+		{
+			arranged.add(usual.get(rooms.getSegment(order, place)));
+		}
+		return arranged;
 	}
 
 	private void start()
