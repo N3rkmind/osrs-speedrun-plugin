@@ -1,6 +1,5 @@
 package com.osrsspeedrun;
 
-import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Graphics;
@@ -12,14 +11,12 @@ import javax.annotation.Nullable;
 import javax.swing.JComponent;
 
 /**
- * The timer page of a speedrun: one split in large, with the others in a strip above it.
- * During a run it is the split being done, until another one is clicked.
+ * The timer page of a speedrun. During a run it is the list of the splits, then the one being done in large, until another one is clicked.
+ * Otherwise the complete runs come first, and a split is shown in large only once it is clicked.
  */
 class FocusView extends JComponent
 {
-	private static final int COLUMNS = 4;
-	private static final int GAP = 5;
-	private static final int CHIP_HEIGHT = 44;
+	private static final int GAP = 8;
 
 	private SplitsView shown = SplitsView.EMPTY;
 	private Step selected;
@@ -34,10 +31,12 @@ class FocusView extends JComponent
 			@Override
 			public void mousePressed(MouseEvent e)
 			{
-				SplitRow row = rowAt(e.getX(), e.getY());
+				SplitRow row = rowAt(e.getY());
 				if (row != null)
 				{
-					selected = row.getStep();
+					boolean close = !isRunning() && row.getStep().equals(selected);
+					selected = close ? null : row.getStep();
+					revalidate();
 					repaint();
 				}
 			}
@@ -45,7 +44,7 @@ class FocusView extends JComponent
 			@Override
 			public void mouseMoved(MouseEvent e)
 			{
-				SplitRow row = rowAt(e.getX(), e.getY());
+				SplitRow row = rowAt(e.getY());
 				setToolTipText(row == null ? null : row.getStep().getName());
 				setCursor(Cursor.getPredefinedCursor(row == null ? Cursor.DEFAULT_CURSOR : Cursor.HAND_CURSOR));
 			}
@@ -61,7 +60,12 @@ class FocusView extends JComponent
 			selected = null;
 			current = null;
 		}
-		if (shown.getRows().size() != view.getRows().size())
+		boolean started = view.getPhase() == Run.Phase.RUNNING;
+		if (isRunning() && !started)
+		{
+			selected = null;
+		}
+		if (shown.getRows().size() != view.getRows().size() || isRunning() != started || !shown.getRoute().equals(view.getRoute()))
 		{
 			revalidate();
 		}
@@ -77,57 +81,81 @@ class FocusView extends JComponent
 		repaint();
 	}
 
-	private int getChipsHeight()
+	private boolean isRunning()
 	{
-		int lines = (shown.getRows().size() + COLUMNS - 1) / COLUMNS;
-		return lines * (CHIP_HEIGHT + GAP) + 3;
+		return shown.getPhase() == Run.Phase.RUNNING;
 	}
 
-	private int getChipWidth()
+	private int getListTop()
 	{
-		return (getWidth() - (COLUMNS - 1) * GAP) / COLUMNS;
+		return isRunning() ? 0 : HistoryPainter.HEIGHT + GAP + FocusPainter.TOTAL_HEIGHT + GAP;
+	}
+
+	/**
+	 * The split shown in large, or null if none is.
+	 */
+	@Nullable
+	private SplitRow getFocus()
+	{
+		List<SplitRow> rows = shown.getRows();
+		return rows.stream().filter(row -> row.getStep().equals(selected)).findFirst().orElse(isRunning() && !rows.isEmpty() ? rows.get(0) : null);
 	}
 
 	@Nullable
-	private SplitRow rowAt(int x, int y)
+	private SplitRow rowAt(int y)
 	{
-		int column = x / (getChipWidth() + GAP);
-		int index = y / (CHIP_HEIGHT + GAP) * COLUMNS + column;
-		return column < COLUMNS && index < shown.getRows().size() ? shown.getRows().get(index) : null;
+		int index = FocusPainter.rowAt(y - getListTop(), shown.getRows().size());
+		return index < 0 ? null : shown.getRows().get(index);
 	}
 
 	@Override
 	public Dimension getPreferredSize()
 	{
-		return new Dimension(0, getChipsHeight() + FocusPainter.HERO_HEIGHT + HistoryPainter.HEIGHT + FocusPainter.TOTAL_HEIGHT + 2 * 8);
+		int height = FocusPainter.listHeight(shown.getRows().size()) + HistoryPainter.HEIGHT + GAP + FocusPainter.TOTAL_HEIGHT + GAP;
+		if (getFocus() != null)
+		{
+			height += FocusPainter.HERO_HEIGHT + GAP + (isRunning() ? 0 : HistoryPainter.HEIGHT + GAP);
+		}
+		return new Dimension(0, height);
 	}
 
 	@Override
 	protected void paintComponent(Graphics g)
 	{
-		List<SplitRow> rows = shown.getRows();
-		if (rows.isEmpty())
+		if (shown.getRows().isEmpty())
 		{
 			return;
 		}
-		SplitRow focus = rows.stream().filter(row -> row.getStep().equals(selected)).findFirst().orElse(rows.get(0));
 		Graphics2D graphics = (Graphics2D) g.create();
-		for (int i = 0; i < rows.size(); i++)
+		SplitRow focus = getFocus();
+		if (!isRunning())
 		{
-			SplitRow row = rows.get(i);
-			int x = i % COLUMNS * (getChipWidth() + GAP);
-			int y = i / COLUMNS * (CHIP_HEIGHT + GAP);
-			Color accent = FocusPainter.getAccent(shown.getRoute(), row.getStep());
-			FocusPainter.paintChip(graphics.create(x, y, getChipWidth(), CHIP_HEIGHT), shown, row, accent, row == focus, getChipWidth(), CHIP_HEIGHT);
+			SplitHistory runs = SplitHistory.ofRuns(shown.getHistory(), shown.getPersonalBestSplits());
+			HistoryPainter.paintRuns(graphics, runs, shown.getFormat(), getWidth());
+			graphics.translate(0, HistoryPainter.HEIGHT + GAP);
+			paintTotal(graphics);
 		}
 
-		graphics.translate(0, getChipsHeight());
-		SplitHistory history = SplitHistory.of(focus.getStep(), shown.getHistory(), shown.getPersonalBestSplits());
-		FocusPainter.paintHero(graphics, shown, focus, history, getWidth());
-		graphics.translate(0, FocusPainter.HERO_HEIGHT + 8);
-		HistoryPainter.paint(graphics, history, shown.getFormat(), getWidth());
-		graphics.translate(0, HistoryPainter.HEIGHT + 8);
-		FocusPainter.paintTotal(graphics, shown, getWidth());
+		FocusPainter.paintList(graphics, shown, focus, getWidth());
+		graphics.translate(0, FocusPainter.listHeight(shown.getRows().size()) + GAP);
+		if (focus != null)
+		{
+			SplitHistory history = SplitHistory.of(focus.getStep(), shown.getHistory(), shown.getPersonalBestSplits());
+			FocusPainter.paintHero(graphics, shown, focus, history, getWidth());
+			graphics.translate(0, FocusPainter.HERO_HEIGHT + GAP);
+			HistoryPainter.paintSplit(graphics, history, shown.getFormat(), getWidth());
+			graphics.translate(0, HistoryPainter.HEIGHT + GAP);
+		}
+		if (isRunning())
+		{
+			paintTotal(graphics);
+		}
 		graphics.dispose();
+	}
+
+	private void paintTotal(Graphics2D graphics)
+	{
+		FocusPainter.paintTotal(graphics, shown, getWidth());
+		graphics.translate(0, FocusPainter.TOTAL_HEIGHT + GAP);
 	}
 }
